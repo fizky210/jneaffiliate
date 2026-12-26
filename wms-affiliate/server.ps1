@@ -92,94 +92,37 @@ function New-InitialState {
   for ($i = 1; $i -le 10; $i++) {
     $racks += @{ code=("GM-STR-" + $i.ToString('00')); zone='Zona STR - Storage'; capacity=800; active=$true }
   }
-  $salesOrders = @(
-    @{
-      id='so-1001'; noSo='SO-2026-001'; suratTugasNo='STP-SO-2026-001'
-      lokasi='Hub Affiliate Jakarta Barat - Gudang Supplier A'; tanggalPickup=(Get-DayDate 5)
-      items=@(@{ sku='SKU-AFF-101'; namaItem='Serum Vitamin C 30ml'; qty=120 }, @{ sku='SKU-AFF-102'; namaItem='Earbuds Wireless Pro'; qty=60 })
-      status='INBOUND_COMPLETED'; createdBy='admin'; createdAt=(Get-DayIso 5 8)
-      pickup=@{
-        startedBy='pickup'; startedAt=(Get-DayIso 5 9); arrivedAt=(Get-DayIso 5 10)
-        geotag=@{ lat=-6.175392; lng=106.827153; accuracy=14; capturedAt=(Get-DayIso 5 10) }
-        loadingChecks=@{ noSo=$true; sku=$true; namaItem=$true; qty=$true }
-        loadingCompletedAt=(Get-DayIso 5 11); handoverResult='SESUAI'; handoverNotes=''; handoverAt=(Get-DayIso 5 12)
-      }
-    },
-    @{
-      id='so-1002'; noSo='SO-2026-002'; suratTugasNo='STP-SO-2026-002'
-      lokasi='Hub Affiliate Bekasi - Distributor Utama'; tanggalPickup=(Get-DayDate 2)
-      items=@(@{ sku='SKU-AFF-101'; namaItem='Serum Vitamin C 30ml'; qty=80 }, @{ sku='SKU-AFF-103'; namaItem='Tumbler Vacuum 500ml'; qty=100 })
-      status='INBOUND_COMPLETED'; createdBy='admin'; createdAt=(Get-DayIso 2 8)
-      pickup=@{
-        startedBy='pickup'; startedAt=(Get-DayIso 2 9); arrivedAt=(Get-DayIso 2 10)
-        geotag=@{ lat=-6.23827; lng=106.975573; accuracy=18; capturedAt=(Get-DayIso 2 10) }
-        loadingChecks=@{ noSo=$true; sku=$true; namaItem=$true; qty=$true }
-        loadingCompletedAt=(Get-DayIso 2 11); handoverResult='SESUAI'; handoverNotes=''; handoverAt=(Get-DayIso 2 12)
-      }
-    },
-    @{
-      id='so-1003'; noSo='SO-2026-003'; suratTugasNo='STP-SO-2026-003'
-      lokasi='Seller Hub Tangerang - Blok C3'; tanggalPickup=(Get-DayDate 0)
-      items=@(@{ sku='SKU-AFF-102'; namaItem='Earbuds Wireless Pro'; qty=40 }, @{ sku='SKU-AFF-104'; namaItem='Tripod Ringlight Studio'; qty=35 })
-      status='PENDING_PICKUP'; createdBy='admin'; createdAt=(Get-DayIso 0 8); pickup=$null
-    }
-  )
-  $inboundReceipts = @(
-    @{
-      id='inb-1001'; noSo='SO-2026-001'; putawayNo='STW-2026-001'; manualEntry=$false
-      lokasi='Hub Affiliate Jakarta Barat - Gudang Supplier A'; receivedBy='admin'; receivedAt=(Get-DayIso 5 13); status='COMPLETED'
-      lines=@(@{ sku='SKU-AFF-101'; namaItem='Serum Vitamin C 30ml'; qty=120; rackCode='GM-PL-01'; putawayVerified=$true }, @{ sku='SKU-AFF-102'; namaItem='Earbuds Wireless Pro'; qty=60; rackCode='GM-STR-01'; putawayVerified=$true })
-    },
-    @{
-      id='inb-1002'; noSo='SO-2026-002'; putawayNo='STW-2026-002'; manualEntry=$false
-      lokasi='Hub Affiliate Bekasi - Distributor Utama'; receivedBy='admin'; receivedAt=(Get-DayIso 2 13); status='COMPLETED'
-      lines=@(@{ sku='SKU-AFF-101'; namaItem='Serum Vitamin C 30ml'; qty=80; rackCode='GM-PL-02'; putawayVerified=$true }, @{ sku='SKU-AFF-103'; namaItem='Tumbler Vacuum 500ml'; qty=100; rackCode='GM-STR-02'; putawayVerified=$true })
-    }
-  )
-  $putawayTasks = @(
-    @{
-      id='put-1001'; putawayNo='STW-2026-001'; noSo='SO-2026-001'; status='COMPLETED'; createdAt=(Get-DayIso 5 13); completedAt=(Get-DayIso 5 14); completedBy='admin'
-      lines=@(@{ id='pl-1'; sku='SKU-AFF-101'; namaItem='Serum Vitamin C 30ml'; qty=120; targetRack='GM-PL-01'; scannedRack='GM-PL-01'; verifiedAt=(Get-DayIso 5 14) }, @{ id='pl-2'; sku='SKU-AFF-102'; namaItem='Earbuds Wireless Pro'; qty=60; targetRack='GM-STR-01'; scannedRack='GM-STR-01'; verifiedAt=(Get-DayIso 5 14) })
-    },
-    @{
-      id='put-1002'; putawayNo='STW-2026-002'; noSo='SO-2026-002'; status='COMPLETED'; createdAt=(Get-DayIso 2 13); completedAt=(Get-DayIso 2 14); completedBy='admin'
-      lines=@(@{ id='pl-3'; sku='SKU-AFF-101'; namaItem='Serum Vitamin C 30ml'; qty=80; targetRack='GM-PL-02'; scannedRack='GM-PL-02'; verifiedAt=(Get-DayIso 2 14) }, @{ id='pl-4'; sku='SKU-AFF-103'; namaItem='Tumbler Vacuum 500ml'; qty=100; targetRack='GM-STR-02'; scannedRack='GM-STR-02'; verifiedAt=(Get-DayIso 2 14) })
-    }
-  )
-  $stockBatches = @(
-    @{ id='bat-1001'; noSo='SO-2026-001'; putawayNo='STW-2026-001'; sku='SKU-AFF-101'; namaItem='Serum Vitamin C 30ml'; rackCode='GM-PL-01'; qtyInitial=120; qtyRemaining=70; qtyReserved=0; inboundAt=(Get-DayIso 5 14) },
-    @{ id='bat-1002'; noSo='SO-2026-001'; putawayNo='STW-2026-001'; sku='SKU-AFF-102'; namaItem='Earbuds Wireless Pro'; rackCode='GM-STR-01'; qtyInitial=60; qtyRemaining=45; qtyReserved=0; inboundAt=(Get-DayIso 5 14) },
-    @{ id='bat-1003'; noSo='SO-2026-002'; putawayNo='STW-2026-002'; sku='SKU-AFF-101'; namaItem='Serum Vitamin C 30ml'; rackCode='GM-PL-02'; qtyInitial=80; qtyRemaining=80; qtyReserved=0; inboundAt=(Get-DayIso 2 14) },
-    @{ id='bat-1004'; noSo='SO-2026-002'; putawayNo='STW-2026-002'; sku='SKU-AFF-103'; namaItem='Tumbler Vacuum 500ml'; rackCode='GM-STR-02'; qtyInitial=100; qtyRemaining=80; qtyReserved=0; inboundAt=(Get-DayIso 2 14) }
-  )
-  $outboundOrders = @(
-    @{
-      id='ord-1001'; noOrder='ORD-2026-001'; pickingNo='PK-2026-001'; customer='Live Commerce Studio Jakarta'; tanggalOrder=(Get-DayDate 3); status='OUTBOUND_APPROVED'; createdBy='admin'; createdAt=(Get-DayIso 3 10)
-      items=@(@{ sku='SKU-AFF-101'; namaItem='Serum Vitamin C 30ml'; qty=50 }, @{ sku='SKU-AFF-102'; namaItem='Earbuds Wireless Pro'; qty=15 })
-      pickingLines=@(
-        @{ id='pkl-1'; batchId='bat-1001'; sku='SKU-AFF-101'; namaItem='Serum Vitamin C 30ml'; rackCode='GM-PL-01'; qtyRequired=50; qtyPicked=50; scannedRack='GM-PL-01'; inboundAt=(Get-DayIso 5 14); pickedAt=(Get-DayIso 3 11) },
-        @{ id='pkl-2'; batchId='bat-1002'; sku='SKU-AFF-102'; namaItem='Earbuds Wireless Pro'; rackCode='GM-STR-01'; qtyRequired=15; qtyPicked=15; scannedRack='GM-STR-01'; inboundAt=(Get-DayIso 5 14); pickedAt=(Get-DayIso 3 11) }
-      )
-      pickingCompletedAt=(Get-DayIso 3 11); pickingCompletedBy='admin'
-      outbound=@{ tanggalKeluar=(Get-DayDate 3); approvedAt=(Get-DayIso 3 15); approvedBy='outbound'; photoUrl=''; notes='Pengiriman batch promo live affiliate' }
-    },
-    @{
-      id='ord-1002'; noOrder='ORD-2026-002'; pickingNo='PK-2026-002'; customer='Creator Affiliate Bandung'; tanggalOrder=(Get-DayDate 1); status='OUTBOUND_APPROVED'; createdBy='admin'; createdAt=(Get-DayIso 1 10)
-      items=@(@{ sku='SKU-AFF-103'; namaItem='Tumbler Vacuum 500ml'; qty=20 })
-      pickingLines=@(
-        @{ id='pkl-3'; batchId='bat-1004'; sku='SKU-AFF-103'; namaItem='Tumbler Vacuum 500ml'; rackCode='GM-STR-02'; qtyRequired=20; qtyPicked=20; scannedRack='GM-STR-02'; inboundAt=(Get-DayIso 2 14); pickedAt=(Get-DayIso 1 11) }
-      )
-      pickingCompletedAt=(Get-DayIso 1 11); pickingCompletedBy='admin'
-      outbound=@{ tanggalKeluar=(Get-DayDate 1); approvedAt=(Get-DayIso 1 14); approvedBy='outbound'; photoUrl=''; notes='Packing aman bubble wrap' }
-    }
-  )
-  $auditLogs = @(
-    @{ id='log-1'; actor='admin'; role='PETUGAS_ADMIN'; action='CREATE_SO'; summary='Membuat SO-2026-003 untuk pickup Seller Hub Tangerang'; createdAt=(Get-DayIso 0 8) },
-    @{ id='log-2'; actor='outbound'; role='PETUGAS_OUTBOUND'; action='APPROVE_OUTBOUND'; summary='Approve Outbound ORD-2026-002 (20 unit Tumbler Vacuum 500ml dari GM-STR-02)'; createdAt=(Get-DayIso 1 14) }
+  $itemMaster = @(
+    @{ sku='6500141'; namaItem='Lifree Pad Penghemat Pants - 15 pads' },
+    @{ sku='6500142'; namaItem='Lifree Pad Penghemat Perekat - 15 pads' },
+    @{ sku='6503009'; namaItem='Mamypoko Skin Comfort Pants M 32' },
+    @{ sku='6503029'; namaItem='Lifree Pad Perlak Antibacterial isi 7 Pcs' },
+    @{ sku='6503311'; namaItem='Charm Pembalut Safe Night 29cm Wing 30 pads' },
+    @{ sku='6503733'; namaItem='CHARM COOLING FRESH 23CM W 15C' },
+    @{ sku='6503860'; namaItem='Lifree Popok Dewasa Perekat L 24 E-Box' },
+    @{ sku='6503865'; namaItem='Deli-Joy Sendok Tuna Cklg Salmon 10gx4' },
+    @{ sku='6503866'; namaItem='DELI JOY SENDOK TUNA CKLG SEAFOOD' },
+    @{ sku='6504064'; namaItem='Deli-Joy Creamy Tuna Ayam (14gx4) ID' },
+    @{ sku='6504225'; namaItem='DELI JOY POUCH TUNA & KATSUOBUSHI 61G' },
+    @{ sku='6504627'; namaItem='Mamypoko Royal Soft Organic Cotton Pants S 32' },
+    @{ sku='6504641'; namaItem='Mamypoko Royal Soft Organic Cotton Pants M 34 Girl' },
+    @{ sku='6504646'; namaItem='Mamypoko Royal Soft Organic Cotton Pants L 28 Boy' },
+    @{ sku='6504786'; namaItem='Deli-Joy Jelly Sup Ikan Kakap 14gx4' },
+    @{ sku='6505260'; namaItem='LIFREE CELANA EXTRA L16 H' },
+    @{ sku='6505272'; namaItem='Lifree Popok Dewasa Celana Extra L4' },
+    @{ sku='6505304'; namaItem='CHARM SAFE NIGHT DAUN SIRIH 29CM W 17P' },
+    @{ sku='6505373'; namaItem='Lifree Popok Dewasa Celana Ekstra Serap L 24 E-Box' },
+    @{ sku='6505607'; namaItem='Deli-Joy Dry Ayam Tuna Teri 500g' },
+    @{ sku='6505608'; namaItem='Deli-Joy Makanan Kucing Kering Adult Ayam Tuna Topping Teri & Salmon 500 Gr' },
+    @{ sku='6505610'; namaItem='Deli Joy Dry Food 50 Gr' },
+    @{ sku='6505640'; namaItem='Charm Safe Night 29cm Non-Gathers 18P' },
+    @{ sku='6505762'; namaItem='Charm Cooling Fresh 23cm 15P' },
+    @{ sku='6505970'; namaItem='Lifree Popok Perekat L7' },
+    @{ sku='6505992'; namaItem='Popok Dewasa Lifree Perekat - L 15' }
   )
   return @{
-    version=1; users=$users; racks=$racks; salesOrders=$salesOrders; inboundReceipts=$inboundReceipts
-    putawayTasks=$putawayTasks; stockBatches=$stockBatches; outboundOrders=$outboundOrders; auditLogs=$auditLogs
+    version=1; users=$users; racks=$racks; itemMaster=$itemMaster; salesOrders=@(); inboundReceipts=@()
+    putawayTasks=@(); stockBatches=@(); outboundOrders=@(); auditLogs=@()
   }
 }
 
@@ -229,6 +172,7 @@ function Get-SanitizedState($State, $User) {
   }
   return @{
     racks = @($State.racks)
+    itemMaster = $(if ($State.itemMaster) { @($State.itemMaster) } else { @() })
     salesOrders = @($State.salesOrders)
     inboundReceipts = @($State.inboundReceipts)
     putawayTasks = @($State.putawayTasks)
@@ -278,13 +222,21 @@ function Invoke-WmsAction($State, $User, [string]$Action, $Payload) {
       foreach ($r in $State.inboundReceipts) {
         if ($r.noSo.ToUpper() -eq $noSo) { Throw-Http 400 "Nomor SO $noSo sudah pernah masuk penerimaan sistem." }
       }
+      $canonicalMap = @{}
+      if ($State.itemMaster) { foreach ($im in $State.itemMaster) { if ($im.sku -and $im.namaItem) { $canonicalMap[$im.sku] = $im.namaItem } } }
       $items = @()
       foreach ($it in $Payload.items) {
         $sku = ([string]$it.sku).Trim().ToUpper()
-        $nama = ([string]$it.namaItem).Trim()
+        $rawNama = (([string]$it.namaItem).Trim() -replace '\s+', ' ')
+        $nama = $(if ($canonicalMap.ContainsKey($sku)) { $canonicalMap[$sku] } else { $rawNama })
         $qty = [double]$it.qty
         if (!$sku -or !$nama -or $qty -le 0) { Throw-Http 400 'Semua item harus memiliki SKU, Nama Item, dan Qty > 0.' }
         $items += [PSCustomObject]@{ sku=$sku; namaItem=$nama; qty=$qty }
+        if (!$canonicalMap.ContainsKey($sku)) {
+          $canonicalMap[$sku] = $nama
+          if (!$State.itemMaster) { $State | Add-Member -NotePropertyName 'itemMaster' -NotePropertyValue @() -Force }
+          $State.itemMaster = @($State.itemMaster) + @([PSCustomObject]@{ sku=$sku; namaItem=$nama })
+        }
       }
       $so = [PSCustomObject]@{
         id = Get-Uid 'so'
@@ -377,40 +329,30 @@ function Invoke-WmsAction($State, $User, [string]$Action, $Payload) {
       return @{ message="Lokasi tiba & geotagging berhasil direkam untuk $($so.noSo)."; data=$so }
     }
 
-    'PICKUP_FINISH_LOADING' {
-      if (@('SUPER_ADMIN','PETUGAS_PICKUP') -notcontains $User.role) { Throw-Http 403 'Akses ditolak.' }
-      $so = $State.salesOrders | Where-Object { $_.id -eq $Payload.soId } | Select-Object -First 1
-      if (!$so -or $so.status -ne 'ARRIVED_AT_LOCATION') { Throw-Http 400 'Harus klik Sampai Lokasi terlebih dahulu.' }
-      $c = $Payload.checks
-      if (!$c -or !$c.noSo -or !$c.sku -or !$c.namaItem -or !$c.qty) {
-        Throw-Http 400 'Wajib mencentang semua verifikasi muat: No SO, No SKU, Nama Item, dan Qty.'
-      }
-      $so.status = 'IN_TRANSIT_TO_WAREHOUSE'
-      $so.pickup.loadingChecks = [PSCustomObject]@{ noSo=$true; sku=$true; namaItem=$true; qty=$true }
-      $so.pickup.loadingCompletedAt = $now
-      Add-AuditLog $State $User 'PICKUP_LOADING' "Selesai muat SO $($so.noSo), berangkat menuju gudang."
-      return @{ message="Selesai muat! Status $($so.noSo): Berangkat Menuju Gudang."; data=$so }
-    }
-
     'PICKUP_HANDOVER' {
       if (@('SUPER_ADMIN','PETUGAS_PICKUP') -notcontains $User.role) { Throw-Http 403 'Akses ditolak.' }
       $so = $State.salesOrders | Where-Object { $_.id -eq $Payload.soId } | Select-Object -First 1
-      if (!$so -or $so.status -ne 'IN_TRANSIT_TO_WAREHOUSE') { Throw-Http 400 'Armada harus berstatus Berangkat Menuju Gudang.' }
+      if (!$so -or @('ARRIVED_AT_LOCATION','IN_TRANSIT_TO_WAREHOUSE') -notcontains $so.status) {
+        Throw-Http 400 'Harus merekam Geotag lokasi terlebih dahulu sebelum validasi Checker.'
+      }
       $hc = $Payload.handoverChecks
       if (!$hc -or !$hc.noSo -or !$hc.sku -or !$hc.namaItem -or !$hc.qty) {
-        Throw-Http 400 'Wajib mencocokkan No SO, No SKU, Nama Item, dan Qty saat serah terima.'
+        Throw-Http 400 'Wajib mencocokkan No SO, No SKU, Nama Item, dan Qty saat validasi Checker di warehouse.'
       }
       $res = [string]$Payload.handoverResult
       $notes = ([string]$Payload.handoverNotes).Trim()
-      if (@('SESUAI','TIDAK_SESUAI') -notcontains $res) { Throw-Http 400 'Pilih hasil serah terima: Sesuai atau Tidak Sesuai.' }
+      $photoUrl = ([string]$Payload.photoUrl).Trim()
+      if (@('SESUAI','TIDAK_SESUAI') -notcontains $res) { Throw-Http 400 'Pilih hasil validasi Checker: Sesuai atau Tidak Sesuai.' }
       if ($res -eq 'TIDAK_SESUAI' -and !$notes) { Throw-Http 400 'Kolom Keterangan wajib diisi jika Tidak Sesuai.' }
+      if (!$photoUrl) { Throw-Http 400 'Bukti foto validasi Checker di warehouse wajib diunggah.' }
       $so.status = 'PICKUP_COMPLETED'
       $so.pickup | Add-Member -NotePropertyName 'handoverChecks' -NotePropertyValue ([PSCustomObject]@{ noSo=$true; sku=$true; namaItem=$true; qty=$true }) -Force
       $so.pickup.handoverResult = $res
       $so.pickup.handoverNotes = $notes
+      $so.pickup | Add-Member -NotePropertyName 'handoverPhotoUrl' -NotePropertyValue $photoUrl -Force
       $so.pickup.handoverAt = $now
-      Add-AuditLog $State $User 'PICKUP_HANDOVER' "Serah terima gudang SO $($so.noSo) selesai ($res)."
-      return @{ message="Proses Pickup $($so.noSo) selesai! Barang siap diinput ke sistem."; data=$so }
+      Add-AuditLog $State $User 'PICKUP_HANDOVER' "Validasi Checker warehouse SO $($so.noSo) selesai ($res) + bukti foto."
+      return @{ message="Validasi Checker $($so.noSo) selesai! Barang siap diinput ke sistem."; data=$so }
     }
 
     'INBOUND_RECEIVE' {
@@ -654,6 +596,10 @@ function Invoke-WmsAction($State, $User, [string]$Action, $Payload) {
       $sku = ([string]$Payload.sku).Trim().ToUpper()
       $newName = (([string]$Payload.namaItem).Trim() -replace '\s+', ' ')
       if (!$sku -or !$newName) { Throw-Http 400 'SKU dan Nama Item baru wajib diisi.' }
+      if ($State.itemMaster) {
+        $m = $State.itemMaster | Where-Object { $_.sku -eq $sku } | Select-Object -First 1
+        if ($m) { $m.namaItem = $newName } else { $State.itemMaster = @($State.itemMaster) + @([PSCustomObject]@{ sku=$sku; namaItem=$newName }) }
+      }
       foreach ($b in $State.stockBatches) { if ($b.sku -eq $sku) { $b.namaItem = $newName } }
       foreach ($s in $State.salesOrders) { foreach ($it in $s.items) { if ($it.sku -eq $sku) { $it.namaItem = $newName } } }
       foreach ($r in $State.inboundReceipts) { foreach ($l in $r.lines) { if ($l.sku -eq $sku) { $l.namaItem = $newName } } }
@@ -664,6 +610,31 @@ function Invoke-WmsAction($State, $User, [string]$Action, $Payload) {
       }
       Add-AuditLog $State $User 'RENAME_SKU_ITEM' "Standarisasi nama item $sku -> $newName"
       return @{ message="Nama item untuk SKU $sku berhasil diseragamkan menjadi $newName."; data=$null }
+    }
+
+    'ITEM_CREATE' {
+      if (@('SUPER_ADMIN','PETUGAS_ADMIN') -notcontains $User.role) { Throw-Http 403 'Akses ditolak.' }
+      $sku = ([string]$Payload.sku).Trim().ToUpper()
+      $nama = (([string]$Payload.namaItem).Trim() -replace '\s+', ' ')
+      if (!$sku -or !$nama) { Throw-Http 400 'Kode SKU dan Nama Barang wajib diisi.' }
+      if (!$State.itemMaster) { $State | Add-Member -NotePropertyName 'itemMaster' -NotePropertyValue @() -Force }
+      foreach ($x in $State.itemMaster) { if ($x.sku -eq $sku) { Throw-Http 400 "SKU $sku sudah terdaftar di Master Item." } }
+      $item = [PSCustomObject]@{ sku=$sku; namaItem=$nama }
+      $State.itemMaster = @($State.itemMaster) + @($item)
+      Add-AuditLog $State $User 'ITEM_CREATE' "Menambah SKU baru $sku - $nama"
+      return @{ message="SKU $sku berhasil ditambahkan ke Master Item."; data=$item }
+    }
+
+    'RESET_TEST_DATA' {
+      if ($User.role -ne 'SUPER_ADMIN') { Throw-Http 403 'Hanya Super Admin.' }
+      $State.salesOrders = @()
+      $State.inboundReceipts = @()
+      $State.putawayTasks = @()
+      $State.stockBatches = @()
+      $State.outboundOrders = @()
+      $State.auditLogs = @()
+      Add-AuditLog $State $User 'RESET_TEST_DATA' 'Menghapus seluruh data transaksi/test sebelumnya'
+      return @{ message='Seluruh data transaksi/test berhasil dibersihkan.'; data=$null }
     }
 
     'USER_CREATE' {

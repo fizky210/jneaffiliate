@@ -12,9 +12,34 @@ function dayOffsetIso(daysAgo, hour = 9) {
   return d.toISOString();
 }
 
-function dayOffsetDate(daysAgo) {
-  return dayOffsetIso(daysAgo).slice(0, 10);
-}
+const INITIAL_ITEM_MASTER = [
+  { sku: '6500141', namaItem: 'Lifree Pad Penghemat Pants - 15 pads' },
+  { sku: '6500142', namaItem: 'Lifree Pad Penghemat Perekat - 15 pads' },
+  { sku: '6503009', namaItem: 'Mamypoko Skin Comfort Pants M 32' },
+  { sku: '6503029', namaItem: 'Lifree Pad Perlak Antibacterial isi 7 Pcs' },
+  { sku: '6503311', namaItem: 'Charm Pembalut Safe Night 29cm Wing 30 pads' },
+  { sku: '6503733', namaItem: 'CHARM COOLING FRESH 23CM W 15C' },
+  { sku: '6503860', namaItem: 'Lifree Popok Dewasa Perekat L 24 E-Box' },
+  { sku: '6503865', namaItem: 'Deli-Joy Sendok Tuna Cklg Salmon 10gx4' },
+  { sku: '6503866', namaItem: 'DELI JOY SENDOK TUNA CKLG SEAFOOD' },
+  { sku: '6504064', namaItem: 'Deli-Joy Creamy Tuna Ayam (14gx4) ID' },
+  { sku: '6504225', namaItem: 'DELI JOY POUCH TUNA & KATSUOBUSHI 61G' },
+  { sku: '6504627', namaItem: 'Mamypoko Royal Soft Organic Cotton Pants S 32' },
+  { sku: '6504641', namaItem: 'Mamypoko Royal Soft Organic Cotton Pants M 34 Girl' },
+  { sku: '6504646', namaItem: 'Mamypoko Royal Soft Organic Cotton Pants L 28 Boy' },
+  { sku: '6504786', namaItem: 'Deli-Joy Jelly Sup Ikan Kakap 14gx4' },
+  { sku: '6505260', namaItem: 'LIFREE CELANA EXTRA L16 H' },
+  { sku: '6505272', namaItem: 'Lifree Popok Dewasa Celana Extra L4' },
+  { sku: '6505304', namaItem: 'CHARM SAFE NIGHT DAUN SIRIH 29CM W 17P' },
+  { sku: '6505373', namaItem: 'Lifree Popok Dewasa Celana Ekstra Serap L 24 E-Box' },
+  { sku: '6505607', namaItem: 'Deli-Joy Dry Ayam Tuna Teri 500g' },
+  { sku: '6505608', namaItem: 'Deli-Joy Makanan Kucing Kering Adult Ayam Tuna Topping Teri & Salmon 500 Gr' },
+  { sku: '6505610', namaItem: 'Deli Joy Dry Food 50 Gr' },
+  { sku: '6505640', namaItem: 'Charm Safe Night 29cm Non-Gathers 18P' },
+  { sku: '6505762', namaItem: 'Charm Cooling Fresh 23cm 15P' },
+  { sku: '6505970', namaItem: 'Lifree Popok Perekat L7' },
+  { sku: '6505992', namaItem: 'Popok Dewasa Lifree Perekat - L 15' },
+];
 
 function createInitialData() {
   const users = [
@@ -80,302 +105,17 @@ function createInitialData() {
     })),
   ];
 
-  const salesOrders = [
-    {
-      id: 'so-1001',
-      noSo: 'SO-2026-001',
-      suratTugasNo: 'STP-SO-2026-001',
-      lokasi: 'Hub Affiliate Jakarta Barat - Gudang Supplier A',
-      tanggalPickup: dayOffsetDate(5),
-      items: [
-        { sku: 'SKU-AFF-101', namaItem: 'Serum Vitamin C 30ml', qty: 120 },
-        { sku: 'SKU-AFF-102', namaItem: 'Earbuds Wireless Pro', qty: 60 },
-      ],
-      status: 'INBOUND_COMPLETED',
-      createdBy: 'admin',
-      createdAt: dayOffsetIso(5, 8),
-      pickup: {
-        startedBy: 'pickup',
-        startedAt: dayOffsetIso(5, 9),
-        arrivedAt: dayOffsetIso(5, 10),
-        geotag: { lat: -6.175392, lng: 106.827153, accuracy: 14, capturedAt: dayOffsetIso(5, 10) },
-        loadingChecks: { noSo: true, sku: true, namaItem: true, qty: true },
-        loadingCompletedAt: dayOffsetIso(5, 11),
-        handoverResult: 'SESUAI',
-        handoverNotes: '',
-        handoverAt: dayOffsetIso(5, 12),
-      },
-    },
-    {
-      id: 'so-1002',
-      noSo: 'SO-2026-002',
-      suratTugasNo: 'STP-SO-2026-002',
-      lokasi: 'Hub Affiliate Bekasi - Distributor Utama',
-      tanggalPickup: dayOffsetDate(2),
-      items: [
-        { sku: 'SKU-AFF-101', namaItem: 'Serum Vitamin C 30ml', qty: 80 },
-        { sku: 'SKU-AFF-103', namaItem: 'Tumbler Vacuum 500ml', qty: 100 },
-      ],
-      status: 'INBOUND_COMPLETED',
-      createdBy: 'admin',
-      createdAt: dayOffsetIso(2, 8),
-      pickup: {
-        startedBy: 'pickup',
-        startedAt: dayOffsetIso(2, 9),
-        arrivedAt: dayOffsetIso(2, 10),
-        geotag: { lat: -6.23827, lng: 106.975573, accuracy: 18, capturedAt: dayOffsetIso(2, 10) },
-        loadingChecks: { noSo: true, sku: true, namaItem: true, qty: true },
-        loadingCompletedAt: dayOffsetIso(2, 11),
-        handoverResult: 'SESUAI',
-        handoverNotes: '',
-        handoverAt: dayOffsetIso(2, 12),
-      },
-    },
-    {
-      id: 'so-1003',
-      noSo: 'SO-2026-003',
-      suratTugasNo: 'STP-SO-2026-003',
-      lokasi: 'Seller Hub Tangerang - Blok C3',
-      tanggalPickup: dayOffsetDate(0),
-      items: [
-        { sku: 'SKU-AFF-102', namaItem: 'Earbuds Wireless Pro', qty: 40 },
-        { sku: 'SKU-AFF-104', namaItem: 'Tripod Ringlight Studio', qty: 35 },
-      ],
-      status: 'PENDING_PICKUP',
-      createdBy: 'admin',
-      createdAt: dayOffsetIso(0, 8),
-      pickup: null,
-    },
-  ];
-
-  const inboundReceipts = [
-    {
-      id: 'inb-1001',
-      noSo: 'SO-2026-001',
-      putawayNo: 'STW-2026-001',
-      manualEntry: false,
-      lokasi: 'Hub Affiliate Jakarta Barat - Gudang Supplier A',
-      receivedBy: 'admin',
-      receivedAt: dayOffsetIso(5, 13),
-      status: 'COMPLETED',
-      lines: [
-        { sku: 'SKU-AFF-101', namaItem: 'Serum Vitamin C 30ml', qty: 120, rackCode: 'GM-PL-01', putawayVerified: true },
-        { sku: 'SKU-AFF-102', namaItem: 'Earbuds Wireless Pro', qty: 60, rackCode: 'GM-STR-01', putawayVerified: true },
-      ],
-    },
-    {
-      id: 'inb-1002',
-      noSo: 'SO-2026-002',
-      putawayNo: 'STW-2026-002',
-      manualEntry: false,
-      lokasi: 'Hub Affiliate Bekasi - Distributor Utama',
-      receivedBy: 'admin',
-      receivedAt: dayOffsetIso(2, 13),
-      status: 'COMPLETED',
-      lines: [
-        { sku: 'SKU-AFF-101', namaItem: 'Serum Vitamin C 30ml', qty: 80, rackCode: 'GM-PL-02', putawayVerified: true },
-        { sku: 'SKU-AFF-103', namaItem: 'Tumbler Vacuum 500ml', qty: 100, rackCode: 'GM-STR-02', putawayVerified: true },
-      ],
-    },
-  ];
-
-  const putawayTasks = [
-    {
-      id: 'put-1001',
-      putawayNo: 'STW-2026-001',
-      noSo: 'SO-2026-001',
-      status: 'COMPLETED',
-      createdAt: dayOffsetIso(5, 13),
-      completedAt: dayOffsetIso(5, 14),
-      completedBy: 'admin',
-      lines: [
-        { id: 'pl-1', sku: 'SKU-AFF-101', namaItem: 'Serum Vitamin C 30ml', qty: 120, targetRack: 'GM-PL-01', scannedRack: 'GM-PL-01', verifiedAt: dayOffsetIso(5, 14) },
-        { id: 'pl-2', sku: 'SKU-AFF-102', namaItem: 'Earbuds Wireless Pro', qty: 60, targetRack: 'GM-STR-01', scannedRack: 'GM-STR-01', verifiedAt: dayOffsetIso(5, 14) },
-      ],
-    },
-    {
-      id: 'put-1002',
-      putawayNo: 'STW-2026-002',
-      noSo: 'SO-2026-002',
-      status: 'COMPLETED',
-      createdAt: dayOffsetIso(2, 13),
-      completedAt: dayOffsetIso(2, 14),
-      completedBy: 'admin',
-      lines: [
-        { id: 'pl-3', sku: 'SKU-AFF-101', namaItem: 'Serum Vitamin C 30ml', qty: 80, targetRack: 'GM-PL-02', scannedRack: 'GM-PL-02', verifiedAt: dayOffsetIso(2, 14) },
-        { id: 'pl-4', sku: 'SKU-AFF-103', namaItem: 'Tumbler Vacuum 500ml', qty: 100, targetRack: 'GM-STR-02', scannedRack: 'GM-STR-02', verifiedAt: dayOffsetIso(2, 14) },
-      ],
-    },
-  ];
-
-  // Notice: SKU-AFF-101 exists in TWO batches (GM-PL-01 from 5 days ago, GM-PL-02 from 2 days ago)
-  // Ideal for demonstrating & testing FIFO picking across multiple racks!
-  const stockBatches = [
-    {
-      id: 'bat-1001',
-      noSo: 'SO-2026-001',
-      putawayNo: 'STW-2026-001',
-      sku: 'SKU-AFF-101',
-      namaItem: 'Serum Vitamin C 30ml',
-      rackCode: 'GM-PL-01',
-      qtyInitial: 120,
-      qtyRemaining: 70,
-      qtyReserved: 0,
-      inboundAt: dayOffsetIso(5, 14),
-    },
-    {
-      id: 'bat-1002',
-      noSo: 'SO-2026-001',
-      putawayNo: 'STW-2026-001',
-      sku: 'SKU-AFF-102',
-      namaItem: 'Earbuds Wireless Pro',
-      rackCode: 'GM-STR-01',
-      qtyInitial: 60,
-      qtyRemaining: 45,
-      qtyReserved: 0,
-      inboundAt: dayOffsetIso(5, 14),
-    },
-    {
-      id: 'bat-1003',
-      noSo: 'SO-2026-002',
-      putawayNo: 'STW-2026-002',
-      sku: 'SKU-AFF-101',
-      namaItem: 'Serum Vitamin C 30ml',
-      rackCode: 'GM-PL-02',
-      qtyInitial: 80,
-      qtyRemaining: 80,
-      qtyReserved: 0,
-      inboundAt: dayOffsetIso(2, 14),
-    },
-    {
-      id: 'bat-1004',
-      noSo: 'SO-2026-002',
-      putawayNo: 'STW-2026-002',
-      sku: 'SKU-AFF-103',
-      namaItem: 'Tumbler Vacuum 500ml',
-      rackCode: 'GM-STR-02',
-      qtyInitial: 100,
-      qtyRemaining: 80,
-      qtyReserved: 0,
-      inboundAt: dayOffsetIso(2, 14),
-    },
-  ];
-
-  const outboundOrders = [
-    {
-      id: 'ord-1001',
-      noOrder: 'ORD-2026-001',
-      pickingNo: 'PK-2026-001',
-      customer: 'Live Commerce Studio Jakarta',
-      tanggalOrder: dayOffsetDate(3),
-      status: 'OUTBOUND_APPROVED',
-      createdBy: 'admin',
-      createdAt: dayOffsetIso(3, 10),
-      items: [
-        { sku: 'SKU-AFF-101', namaItem: 'Serum Vitamin C 30ml', qty: 50 },
-        { sku: 'SKU-AFF-102', namaItem: 'Earbuds Wireless Pro', qty: 15 },
-      ],
-      pickingLines: [
-        {
-          id: 'pkl-1',
-          batchId: 'bat-1001',
-          sku: 'SKU-AFF-101',
-          namaItem: 'Serum Vitamin C 30ml',
-          rackCode: 'GM-PL-01',
-          qtyRequired: 50,
-          qtyPicked: 50,
-          scannedRack: 'GM-PL-01',
-          inboundAt: dayOffsetIso(5, 14),
-          pickedAt: dayOffsetIso(3, 11),
-        },
-        {
-          id: 'pkl-2',
-          batchId: 'bat-1002',
-          sku: 'SKU-AFF-102',
-          namaItem: 'Earbuds Wireless Pro',
-          rackCode: 'GM-STR-01',
-          qtyRequired: 15,
-          qtyPicked: 15,
-          scannedRack: 'GM-STR-01',
-          inboundAt: dayOffsetIso(5, 14),
-          pickedAt: dayOffsetIso(3, 11),
-        },
-      ],
-      pickingCompletedAt: dayOffsetIso(3, 11),
-      pickingCompletedBy: 'admin',
-      outbound: {
-        tanggalKeluar: dayOffsetDate(3),
-        approvedAt: dayOffsetIso(3, 15),
-        approvedBy: 'outbound',
-        photoUrl: '',
-        notes: 'Pengiriman batch promo live affiliate',
-      },
-    },
-    {
-      id: 'ord-1002',
-      noOrder: 'ORD-2026-002',
-      pickingNo: 'PK-2026-002',
-      customer: 'Creator Affiliate Bandung',
-      tanggalOrder: dayOffsetDate(1),
-      status: 'OUTBOUND_APPROVED',
-      createdBy: 'admin',
-      createdAt: dayOffsetIso(1, 10),
-      items: [{ sku: 'SKU-AFF-103', namaItem: 'Tumbler Vacuum 500ml', qty: 20 }],
-      pickingLines: [
-        {
-          id: 'pkl-3',
-          batchId: 'bat-1004',
-          sku: 'SKU-AFF-103',
-          namaItem: 'Tumbler Vacuum 500ml',
-          rackCode: 'GM-STR-02',
-          qtyRequired: 20,
-          qtyPicked: 20,
-          scannedRack: 'GM-STR-02',
-          inboundAt: dayOffsetIso(2, 14),
-          pickedAt: dayOffsetIso(1, 11),
-        },
-      ],
-      pickingCompletedAt: dayOffsetIso(1, 11),
-      pickingCompletedBy: 'admin',
-      outbound: {
-        tanggalKeluar: dayOffsetDate(1),
-        approvedAt: dayOffsetIso(1, 14),
-        approvedBy: 'outbound',
-        photoUrl: '',
-        notes: 'Packing aman bubble wrap',
-      },
-    },
-  ];
-
-  const auditLogs = [
-    {
-      id: 'log-1',
-      actor: 'admin',
-      role: 'PETUGAS_ADMIN',
-      action: 'CREATE_SO',
-      summary: 'Membuat SO-2026-003 untuk pickup Seller Hub Tangerang',
-      createdAt: dayOffsetIso(0, 8),
-    },
-    {
-      id: 'log-2',
-      actor: 'outbound',
-      role: 'PETUGAS_OUTBOUND',
-      action: 'APPROVE_OUTBOUND',
-      summary: 'Approve Outbound ORD-2026-002 (20 unit Tumbler Vacuum 500ml dari GM-STR-02)',
-      createdAt: dayOffsetIso(1, 14),
-    },
-  ];
-
   return {
     version: 1,
     users,
     racks,
-    salesOrders,
-    inboundReceipts,
-    putawayTasks,
-    stockBatches,
-    outboundOrders,
-    auditLogs,
+    itemMaster: INITIAL_ITEM_MASTER.map((it) => ({ ...it })),
+    salesOrders: [],
+    inboundReceipts: [],
+    putawayTasks: [],
+    stockBatches: [],
+    outboundOrders: [],
+    auditLogs: [],
   };
 }
 
@@ -405,7 +145,6 @@ async function loadState() {
     return initial;
   }
 
-  // Fallback ephemeral /tmp
   if (fs.existsSync(TMP_FILE)) {
     return JSON.parse(fs.readFileSync(TMP_FILE, 'utf8'));
   }
@@ -444,6 +183,7 @@ async function saveState(state) {
 }
 
 module.exports = {
+  INITIAL_ITEM_MASTER,
   createInitialData,
   getStorageMode,
   getSupabaseConfig,

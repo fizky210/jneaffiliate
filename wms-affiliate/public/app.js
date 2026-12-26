@@ -15,8 +15,8 @@
   const STATUS_META = {
     PENDING_PICKUP: { label: 'Menunggu Pickup', cls: 'badge-indigo' },
     ON_WAY_TO_PICKUP: { label: 'Menuju Lokasi Pickup', cls: 'badge-blue' },
-    ARRIVED_AT_LOCATION: { label: 'Tiba di Lokasi (Muat)', cls: 'badge-cyan' },
-    IN_TRANSIT_TO_WAREHOUSE: { label: 'Berangkat Menuju Gudang', cls: 'badge-purple' },
+    ARRIVED_AT_LOCATION: { label: 'Geotag Terekam (Validasi Checker)', cls: 'badge-cyan' },
+    IN_TRANSIT_TO_WAREHOUSE: { label: 'Validasi Checker Warehouse', cls: 'badge-purple' },
     PICKUP_COMPLETED: { label: 'Pickup Selesai (Siap Input)', cls: 'badge-warning' },
     INBOUND_RECEIVED: { label: 'Proses Putaway', cls: 'badge-cyan' },
     INBOUND_COMPLETED: { label: 'Inbound Selesai (Stock Masuk)', cls: 'badge-success' },
@@ -30,7 +30,7 @@
   const MENU_CONFIG = [
     { id: 'dashboard', section: 'Monitoring', label: 'Dashboard', sub: 'Ringkasan stock, inbound & outbound harian', icon: 'chart' },
     { id: 'input-so', section: 'Inbound & Pickup', label: 'Input SO', sub: 'Buat Sales Order & cetak Surat Tugas Pickup', icon: 'file-plus' },
-    { id: 'pickup', section: 'Inbound & Pickup', label: 'Proses Pickup', sub: 'Armada pickup, geotagging, muat & serah terima', icon: 'truck' },
+    { id: 'pickup', section: 'Inbound & Pickup', label: 'Proses Pickup', sub: 'Alur Pickup: Pickup -> Geotag -> Validasi Checker Warehouse + Bukti Foto', icon: 'truck' },
     { id: 'inbound', section: 'Inbound & Pickup', label: 'Input Barang ke Sistem', sub: 'Scan SO, anti-duplikasi & saran rak penyimpanan', icon: 'inbox' },
     { id: 'putaway', section: 'Inbound & Pickup', label: 'Menu Putaway', sub: 'Scan surat tugas & validasi barcode rak fisik', icon: 'layers' },
     { id: 'order', section: 'Outbound (FIFO)', label: 'Menu Order', sub: 'Buat order keluar & alokasi otomatis FIFO', icon: 'shopping-bag' },
@@ -490,6 +490,9 @@
 
   function getKnownSkuCatalog() {
     const map = {};
+    for (const it of appState.wms?.itemMaster || []) {
+      if (it.sku && it.namaItem && !map[it.sku]) map[it.sku] = it.namaItem;
+    }
     for (const b of appState.wms?.stockBatches || []) {
       if (b.sku && b.namaItem && !map[b.sku]) map[b.sku] = b.namaItem;
     }
@@ -1140,58 +1143,68 @@
 
     const cardsHtml = activeSos
       .map((so) => {
-        const chk = appState.pickupChecks[so.id] || { noSo: false, sku: false, namaItem: false, qty: false };
-        const ho = appState.handoverDraft[so.id] || { noSo: false, sku: false, namaItem: false, qty: false, result: 'SESUAI', notes: '' };
+        const ho = appState.handoverDraft[so.id] || {
+          noSo: false,
+          sku: false,
+          namaItem: false,
+          qty: false,
+          result: 'SESUAI',
+          notes: '',
+          photoUrl: '',
+          uploading: false,
+        };
 
         let actionBody = '';
         if (so.status === 'PENDING_PICKUP') {
           actionBody = `
             <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
-              <div class="muted">Tugas pickup baru siap dijalankan armada.</div>
+              <div class="muted">Tahap 1/3: Tugas pickup baru siap dijalankan armada.</div>
               <button type="button" class="btn btn-primary btn-pickup-start" data-id="${so.id}">${iconSvg('truck', 16)} Pickup Sekarang</button>
             </div>`;
         } else if (so.status === 'ON_WAY_TO_PICKUP') {
           actionBody = `
-            <div class="alert alert-info" style="margin-bottom:12px">Armada dalam perjalanan menuju <strong>${esc(so.lokasi)}</strong>. Klik Sampai Lokasi untuk merekam titik GPS otomatis.</div>
+            <div class="alert alert-info" style="margin-bottom:12px">Tahap 2/3: Armada dalam perjalanan menuju <strong>${esc(so.lokasi)}</strong>. Klik Sampai Lokasi untuk merekam titik GPS (Geotag) otomatis.</div>
             <button type="button" class="btn btn-cyan btn-pickup-arrive" data-id="${so.id}">${iconSvg('map-pin', 16)} Sampai Lokasi (Geotag Otomatis)</button>`;
-        } else if (so.status === 'ARRIVED_AT_LOCATION') {
+        } else if (so.status === 'ARRIVED_AT_LOCATION' || so.status === 'IN_TRANSIT_TO_WAREHOUSE') {
           const geo = so.pickup?.geotag;
           actionBody = `
-            <div class="alert alert-success" style="margin-bottom:12px">
-              Geotag Tiba terekam: <strong class="mono">${geo?.lat}, ${geo?.lng}</strong> (Akurasi ±${geo?.accuracy || '-'}m) — ${fmtDateTime(geo?.capturedAt)}
-            </div>
-            <div style="font-weight:700;font-size:13px;margin-bottom:8px">Wajib Centang Verifikasi Barang Saat Loading / Muat:</div>
+            ${geo ? `<div class="alert alert-success" style="margin-bottom:12px">Geotag Terekam: <strong class="mono">${geo.lat}, ${geo.lng}</strong> (Akurasi ±${geo.accuracy || '-'}m) — ${fmtDateTime(geo.capturedAt)}</div>` : ''}
+            <div style="font-weight:700;font-size:13px;margin-bottom:8px">Tahap 3/3 — Validasi Checker di Warehouse (Wajib Centang + Bukti Foto):</div>
             <div class="check-grid" style="margin-bottom:14px">
-              <label class="check-box ${chk.noSo ? 'checked' : ''}"><input type="checkbox" class="pk-chk" data-id="${so.id}" data-k="noSo" ${chk.noSo ? 'checked' : ''}/> NO SO (${esc(so.noSo)})</label>
-              <label class="check-box ${chk.sku ? 'checked' : ''}"><input type="checkbox" class="pk-chk" data-id="${so.id}" data-k="sku" ${chk.sku ? 'checked' : ''}/> NO SKU (${so.items.length} SKU)</label>
-              <label class="check-box ${chk.namaItem ? 'checked' : ''}"><input type="checkbox" class="pk-chk" data-id="${so.id}" data-k="namaItem" ${chk.namaItem ? 'checked' : ''}/> NAMA ITEM</label>
-              <label class="check-box ${chk.qty ? 'checked' : ''}"><input type="checkbox" class="pk-chk" data-id="${so.id}" data-k="qty" ${chk.qty ? 'checked' : ''}/> QTY (${so.items.reduce((a, b) => a + b.qty, 0)} Unit)</label>
-            </div>
-            <button type="button" class="btn btn-purple btn-pickup-loaded" data-id="${so.id}">Selesai Muat &amp; Berangkat ke Gudang</button>`;
-        } else if (so.status === 'IN_TRANSIT_TO_WAREHOUSE') {
-          actionBody = `
-            <div class="alert alert-info" style="margin-bottom:12px">Status: <strong>Berangkat Menuju Gudang</strong>. Lakukan pencocokan dengan Petugas Checker saat tiba di gudang.</div>
-            <div style="font-weight:700;font-size:13px;margin-bottom:8px">Cocokkan Serah Terima Checker Gudang:</div>
-            <div class="check-grid" style="margin-bottom:14px">
-              <label class="check-box ${ho.noSo ? 'checked' : ''}"><input type="checkbox" class="ho-chk" data-id="${so.id}" data-k="noSo" ${ho.noSo ? 'checked' : ''}/> NO SO Cocok</label>
-              <label class="check-box ${ho.sku ? 'checked' : ''}"><input type="checkbox" class="ho-chk" data-id="${so.id}" data-k="sku" ${ho.sku ? 'checked' : ''}/> NO SKU Cocok</label>
-              <label class="check-box ${ho.namaItem ? 'checked' : ''}"><input type="checkbox" class="ho-chk" data-id="${so.id}" data-k="namaItem" ${ho.namaItem ? 'checked' : ''}/> NAMA ITEM Cocok</label>
-              <label class="check-box ${ho.qty ? 'checked' : ''}"><input type="checkbox" class="ho-chk" data-id="${so.id}" data-k="qty" ${ho.qty ? 'checked' : ''}/> QTY Cocok</label>
+              <label class="check-box ${ho.noSo ? 'checked' : ''}"><input type="checkbox" class="ho-chk" data-id="${so.id}" data-k="noSo" ${ho.noSo ? 'checked' : ''}/> NO SO (${esc(so.noSo)})</label>
+              <label class="check-box ${ho.sku ? 'checked' : ''}"><input type="checkbox" class="ho-chk" data-id="${so.id}" data-k="sku" ${ho.sku ? 'checked' : ''}/> NO SKU (${so.items.length} SKU)</label>
+              <label class="check-box ${ho.namaItem ? 'checked' : ''}"><input type="checkbox" class="ho-chk" data-id="${so.id}" data-k="namaItem" ${ho.namaItem ? 'checked' : ''}/> NAMA ITEM</label>
+              <label class="check-box ${ho.qty ? 'checked' : ''}"><input type="checkbox" class="ho-chk" data-id="${so.id}" data-k="qty" ${ho.qty ? 'checked' : ''}/> QTY (${so.items.reduce((a, b) => a + b.qty, 0)} Unit)</label>
             </div>
             <div class="form-row" style="margin-bottom:12px">
               <div class="field">
-                <label>Hasil Serah Terima Checker</label>
+                <label>Hasil Validasi Checker</label>
                 <select class="ho-result" data-id="${so.id}">
                   <option value="SESUAI" ${ho.result === 'SESUAI' ? 'selected' : ''}>Sesuai</option>
                   <option value="TIDAK_SESUAI" ${ho.result === 'TIDAK_SESUAI' ? 'selected' : ''}>Tidak Sesuai</option>
                 </select>
               </div>
-              <div class="field" style="${ho.result === 'TIDAK_SESUAI' ? '' : ''}">
+              <div class="field">
                 <label>Kolom Keterangan ${ho.result === 'TIDAK_SESUAI' ? '(Wajib diisi jika Tidak Sesuai)' : '(Opsional)'}</label>
                 <input type="text" class="ho-notes" data-id="${so.id}" value="${esc(ho.notes)}" placeholder="Catatan selisih / kondisi barang..." />
               </div>
             </div>
-            <button type="button" class="btn btn-success btn-pickup-handover" data-id="${so.id}">Konfirmasi Serah Terima &amp; Selesai Pickup</button>`;
+            <div class="grid-2" style="margin-bottom:14px">
+              <div class="field">
+                <label>Bukti Foto Validasi Checker ${appState.supabaseConfigured ? '(Upload ke Supabase Storage)' : '(Local / Inline)'}</label>
+                <input type="file" class="ho-photo-file" data-id="${so.id}" accept="image/*" capture="environment" />
+              </div>
+              <div>
+                ${
+                  ho.uploading
+                    ? '<div class="alert alert-info">Mengunggah bukti foto...</div>'
+                    : ho.photoUrl
+                    ? `<img src="${esc(ho.photoUrl)}" alt="Bukti Foto Checker" class="photo-thumb" />`
+                    : '<div style="border:1px dashed var(--border-strong);border-radius:8px;padding:18px;text-align:center;color:var(--ink-muted);font-size:12.5px">Belum ada bukti foto diunggah</div>'
+                }
+              </div>
+            </div>
+            <button type="button" class="btn btn-success btn-pickup-handover" data-id="${so.id}" ${ho.photoUrl && !ho.uploading ? '' : 'disabled'}>Konfirmasi Validasi Checker &amp; Selesai Pickup</button>`;
         }
 
         return `
@@ -1231,7 +1244,7 @@
         </div>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>No SO</th><th>Lokasi</th><th>Geotag Tiba</th><th>Hasil Serah Terima</th><th>Status</th></tr></thead>
+            <thead><tr><th>No SO</th><th>Lokasi</th><th>Geotag</th><th>Validasi Checker</th><th>Bukti Foto</th><th>Status</th></tr></thead>
             <tbody>
               ${completedSos
                 .map(
@@ -1245,10 +1258,11 @@
                       ? `<span class="badge badge-danger">Tidak Sesuai</span><div style="font-size:12px;margin-top:3px">${esc(so.pickup.handoverNotes)}</div>`
                       : `<span class="badge badge-success">${esc(so.pickup?.handoverResult || 'Sesuai')}</span>`}
                   </td>
+                  <td>${so.pickup?.handoverPhotoUrl ? `<button type="button" class="btn btn-outline btn-sm btn-view-pk-photo" data-url="${esc(so.pickup.handoverPhotoUrl)}" data-title="${esc(so.noSo)}">Lihat Foto</button>` : '<span class="muted">-</span>'}</td>
                   <td>${statusBadge(so.status)}</td>
                 </tr>`
                 )
-                .join('') || '<tr><td colspan="5" class="muted">Belum ada riwayat pickup.</td></tr>'}
+                .join('') || '<tr><td colspan="6" class="muted">Belum ada riwayat pickup.</td></tr>'}
             </tbody>
           </table>
         </div>
@@ -1318,25 +1332,10 @@
       };
     });
 
-    root.querySelectorAll('.pk-chk').forEach((el) => {
-      el.onchange = () => {
-        const id = el.dataset.id;
-        appState.pickupChecks[id] = appState.pickupChecks[id] || { noSo: false, sku: false, namaItem: false, qty: false };
-        appState.pickupChecks[id][el.dataset.k] = el.checked;
-        render();
-      };
-    });
-    root.querySelectorAll('.btn-pickup-loaded').forEach((b) => {
-      b.onclick = () => {
-        const checks = appState.pickupChecks[b.dataset.id] || {};
-        runAction('PICKUP_FINISH_LOADING', { soId: b.dataset.id, checks }).catch((e) => toast(e.message, 'error'));
-      };
-    });
-
     root.querySelectorAll('.ho-chk').forEach((el) => {
       el.onchange = () => {
         const id = el.dataset.id;
-        appState.handoverDraft[id] = appState.handoverDraft[id] || { noSo: false, sku: false, namaItem: false, qty: false, result: 'SESUAI', notes: '' };
+        appState.handoverDraft[id] = appState.handoverDraft[id] || { noSo: false, sku: false, namaItem: false, qty: false, result: 'SESUAI', notes: '', photoUrl: '', uploading: false };
         appState.handoverDraft[id][el.dataset.k] = el.checked;
         render();
       };
@@ -1344,7 +1343,7 @@
     root.querySelectorAll('.ho-result').forEach((el) => {
       el.onchange = () => {
         const id = el.dataset.id;
-        appState.handoverDraft[id] = appState.handoverDraft[id] || { noSo: false, sku: false, namaItem: false, qty: false, result: 'SESUAI', notes: '' };
+        appState.handoverDraft[id] = appState.handoverDraft[id] || { noSo: false, sku: false, namaItem: false, qty: false, result: 'SESUAI', notes: '', photoUrl: '', uploading: false };
         appState.handoverDraft[id].result = el.value;
         render();
       };
@@ -1352,8 +1351,37 @@
     root.querySelectorAll('.ho-notes').forEach((el) => {
       el.oninput = () => {
         const id = el.dataset.id;
-        appState.handoverDraft[id] = appState.handoverDraft[id] || { noSo: false, sku: false, namaItem: false, qty: false, result: 'SESUAI', notes: '' };
+        appState.handoverDraft[id] = appState.handoverDraft[id] || { noSo: false, sku: false, namaItem: false, qty: false, result: 'SESUAI', notes: '', photoUrl: '', uploading: false };
         appState.handoverDraft[id].notes = el.value;
+      };
+    });
+    root.querySelectorAll('.ho-photo-file').forEach((inp) => {
+      inp.onchange = async () => {
+        const file = inp.files?.[0];
+        if (!file) return;
+        const id = inp.dataset.id;
+        appState.handoverDraft[id] = appState.handoverDraft[id] || { noSo: false, sku: false, namaItem: false, qty: false, result: 'SESUAI', notes: '', photoUrl: '', uploading: false };
+        appState.handoverDraft[id].uploading = true;
+        render();
+        try {
+          const dataBase64 = await compressImageToDataUrl(file);
+          const up = await api('/api/upload', {
+            method: 'POST',
+            body: {
+              filename: file.name.replace(/\.[^.]+$/, '.jpg'),
+              contentType: 'image/jpeg',
+              dataBase64,
+              folder: 'pickup-photos',
+            },
+          });
+          appState.handoverDraft[id].photoUrl = up.url;
+          toast(`Bukti foto berhasil diunggah (${up.storage}).`, 'success');
+        } catch (err) {
+          toast(err.message, 'error');
+        } finally {
+          appState.handoverDraft[id].uploading = false;
+          render();
+        }
       };
     });
     root.querySelectorAll('.btn-pickup-handover').forEach((b) => {
@@ -1364,8 +1392,12 @@
           handoverChecks: { noSo: ho.noSo, sku: ho.sku, namaItem: ho.namaItem, qty: ho.qty },
           handoverResult: ho.result || 'SESUAI',
           handoverNotes: ho.notes || '',
+          photoUrl: ho.photoUrl || '',
         }).catch((e) => toast(e.message, 'error'));
       };
+    });
+    root.querySelectorAll('.btn-view-pk-photo').forEach((b) => {
+      b.onclick = () => openModal(`Bukti Foto Validasi Checker — ${b.dataset.title}`, `<img src="${esc(b.dataset.url)}" style="width:100%;border-radius:8px" />`);
     });
   }
 
@@ -1441,11 +1473,16 @@
       }
     }
 
+    const skuCatalog = getKnownSkuCatalog();
+    const manualDatalist = `<datalist id="man-sku-list">${Object.entries(skuCatalog)
+      .map(([sku, name]) => `<option value="${esc(sku)}">${esc(name)}</option>`)
+      .join('')}</datalist>`;
+
     const manualRows = appState.manualLines
       .map(
         (l, idx) => `
       <tr>
-        <td><input type="text" class="man-sku mono" data-idx="${idx}" value="${esc(l.sku)}" placeholder="SKU-..." required /></td>
+        <td><input type="text" list="man-sku-list" class="man-sku mono" data-idx="${idx}" value="${esc(l.sku)}" placeholder="6500141" required /></td>
         <td><input type="text" class="man-name" data-idx="${idx}" value="${esc(l.namaItem)}" placeholder="Nama Barang" required /></td>
         <td style="width:100px"><input type="number" min="1" class="man-qty num" data-idx="${idx}" value="${esc(l.qty)}" required /></td>
         <td>
@@ -1510,6 +1547,7 @@
             <div style="display:flex;justify-content:flex-end">
               <button type="submit" class="btn btn-primary">Simpan Input Manual &amp; Terbitkan Putaway</button>
             </div>
+            ${manualDatalist}
           </form>`
         }
       </div>
@@ -1590,6 +1628,16 @@
         root.querySelectorAll('.man-qty').forEach((el) => (appState.manualLines[el.dataset.idx].qty = el.value));
         root.querySelectorAll('.man-rack').forEach((el) => (appState.manualLines[el.dataset.idx].rackCode = el.value));
       };
+      root.querySelectorAll('.man-sku').forEach((el) => {
+        el.addEventListener('change', () => {
+          const skuUpper = el.value.trim().toUpperCase();
+          if (skuCatalog[skuUpper]) {
+            const nameInput = root.querySelector(`.man-name[data-idx="${el.dataset.idx}"]`);
+            if (nameInput) nameInput.value = skuCatalog[skuUpper];
+            appState.manualLines[el.dataset.idx].namaItem = skuCatalog[skuUpper];
+          }
+        });
+      });
       document.getElementById('man-add-row').onclick = () => {
         syncManual();
         appState.manualLines.push({ sku: '', namaItem: '', qty: '', rackCode: racks[0]?.code || '' });
@@ -2198,6 +2246,7 @@
     const racks = getRackSummaries();
     const batches = (appState.wms.stockBatches || []).filter((b) => b.qtyRemaining > 0).sort((a, b) => new Date(a.inboundAt) - new Date(b.inboundAt));
     const skuCatalog = getKnownSkuCatalog();
+    const catalogEntries = Object.entries(skuCatalog).sort((a, b) => a[0].localeCompare(b[0]));
 
     root.innerHTML = `
       <div class="grid-2">
@@ -2214,12 +2263,22 @@
         </div>
         <div class="form-stack">
           <div class="card">
+            <div class="card-header"><div><h3 class="card-title">Tambah SKU / Item Baru</h3></div></div>
+            <form id="item-create-form" class="form-stack">
+              <div class="form-row">
+                <div class="field"><label>Item Code SKU</label><input id="new-sku-code" type="text" class="mono" placeholder="6506001" required /></div>
+                <div class="field"><label>Nama Barang</label><input id="new-sku-name" type="text" placeholder="Nama produk resmi" required /></div>
+              </div>
+              <button type="submit" class="btn btn-primary">Simpan SKU ke Master</button>
+            </form>
+          </div>
+          <div class="card">
             <div class="card-header"><div><h3 class="card-title">Tambah Rak Penyimpanan</h3></div></div>
             <form id="rack-form" class="form-stack">
               <div class="field"><label>Kode Barcode Rak</label><input id="rk-code" type="text" class="mono" placeholder="GM-PL-11" required /></div>
               <div class="field"><label>Zona / Kategori</label><input id="rk-zone" type="text" placeholder="Zona PL - Pallet" required /></div>
               <div class="field"><label>Kapasitas Maksimum (Unit)</label><input id="rk-cap" type="number" min="1" value="500" required /></div>
-              <button type="submit" class="btn btn-primary">Tambah Rak</button>
+              <button type="submit" class="btn btn-outline">Tambah Rak</button>
             </form>
           </div>
           <div class="card">
@@ -2228,13 +2287,31 @@
               <div class="field">
                 <label>Pilih SKU</label>
                 <select id="rn-sku" required>
-                  ${Object.entries(skuCatalog).map(([s, n]) => `<option value="${esc(s)}">${esc(s)} — ${esc(n)}</option>`).join('')}
+                  ${catalogEntries.map(([s, n]) => `<option value="${esc(s)}">${esc(s)} — ${esc(n)}</option>`).join('')}
                 </select>
               </div>
               <div class="field"><label>Nama Item Resmi Baru</label><input id="rn-name" type="text" placeholder="Nama item yang benar" required /></div>
               <button type="submit" class="btn btn-outline">Seragamkan Nama Item</button>
             </form>
           </div>
+        </div>
+      </div>
+
+      <div class="card mt-16">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title">Master Item / SKU (${catalogEntries.length} SKU Terdaftar)</h3>
+            <p class="card-sub">Otomatis muncul sebagai saran di Input SO &amp; Input Manual untuk mencegah salah ketik</p>
+          </div>
+          ${appState.user.role === 'SUPER_ADMIN' ? `<button type="button" id="btn-reset-test-data" class="btn btn-danger btn-sm">Hapus Semua Data Transaksi / Test</button>` : ''}
+        </div>
+        <div class="table-wrap" style="max-height:320px;overflow-y:auto">
+          <table>
+            <thead><tr><th style="width:60px">No</th><th style="width:160px">Item Code SKU</th><th>Nama Barang</th></tr></thead>
+            <tbody>
+              ${catalogEntries.map(([sku, name], i) => `<tr><td class="mono">${i + 1}</td><td class="mono"><strong>${esc(sku)}</strong></td><td>${esc(name)}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">Belum ada SKU.</td></tr>'}
+            </tbody>
+          </table>
         </div>
       </div>
 
@@ -2271,6 +2348,29 @@
       toast('Data stock Excel (.xls) berhasil diunduh.', 'success');
     };
 
+    document.getElementById('item-create-form').onsubmit = async (e) => {
+      e.preventDefault();
+      try {
+        await runAction('ITEM_CREATE', {
+          sku: document.getElementById('new-sku-code').value,
+          namaItem: document.getElementById('new-sku-name').value,
+        });
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    };
+
+    if (document.getElementById('btn-reset-test-data')) {
+      document.getElementById('btn-reset-test-data').onclick = async () => {
+        if (!confirm('Hapus seluruh data SO, Pickup, Putaway, Stock, dan Outbound? Master Rak & Master SKU tetap tersimpan.')) return;
+        try {
+          await runAction('RESET_TEST_DATA', {});
+        } catch (err) {
+          toast(err.message, 'error');
+        }
+      };
+    }
+
     document.getElementById('rename-sku-form').onsubmit = async (e) => {
       e.preventDefault();
       try {
@@ -2304,8 +2404,8 @@
       (s) => !q || s.noSo.toLowerCase().includes(q) || s.lokasi.toLowerCase().includes(q) || s.items.some((i) => i.sku.toLowerCase().includes(q) || i.namaItem.toLowerCase().includes(q))
     );
 
-    const stepsOrder = ['PENDING_PICKUP', 'ON_WAY_TO_PICKUP', 'ARRIVED_AT_LOCATION', 'IN_TRANSIT_TO_WAREHOUSE', 'PICKUP_COMPLETED', 'INBOUND_RECEIVED', 'INBOUND_COMPLETED'];
-    const labels = ['Input SO', 'Menuju Lokasi', 'Sampai Lokasi (GPS)', 'Muat & Ke Gudang', 'Serah Terima', 'Input Sistem', 'Putaway Masuk Stock'];
+    const stepsOrder = ['PENDING_PICKUP', 'ON_WAY_TO_PICKUP', 'ARRIVED_AT_LOCATION', 'PICKUP_COMPLETED', 'INBOUND_RECEIVED', 'INBOUND_COMPLETED'];
+    const labels = ['Input SO', 'Pickup', 'Geotag Lokasi', 'Validasi Checker + Foto', 'Input Sistem', 'Putaway Masuk Stock'];
 
     root.innerHTML = `
       <div class="card">

@@ -77,6 +77,9 @@ function nextSequence(list, prefix) {
 
 function getCanonicalSkuMap(state) {
   const map = {};
+  for (const it of state.itemMaster || []) {
+    if (it.sku && it.namaItem && !map[it.sku]) map[it.sku] = it.namaItem;
+  }
   for (const b of state.stockBatches || []) {
     if (b.sku && b.namaItem && !map[b.sku]) map[b.sku] = b.namaItem;
   }
@@ -86,6 +89,13 @@ function getCanonicalSkuMap(state) {
     }
   }
   return map;
+}
+
+function registerSkuIfMissing(state, sku, namaItem) {
+  state.itemMaster = state.itemMaster || [];
+  if (!state.itemMaster.some((x) => x.sku === sku)) {
+    state.itemMaster.push({ sku, namaItem });
+  }
 }
 
 function executeAction(state, user, action, payload = {}) {
@@ -133,6 +143,7 @@ function executeAction(state, user, action, payload = {}) {
         createdAt: nowIso(),
         pickup: null,
       };
+      items.forEach((it) => registerSkuIfMissing(state, it.sku, it.namaItem));
       state.salesOrders.unshift(so);
       addLog(state, user, 'CREATE_SO', `Membuat SO ${noSo} (${items.length} SKU) di ${lokasi}`);
       return { message: `SO ${noSo} berhasil dibuat dan diteruskan ke Petugas Pickup.`, data: so };
@@ -249,56 +260,41 @@ function executeAction(state, user, action, payload = {}) {
       return { message: `Lokasi tiba & geotagging berhasil direkam untuk ${so.noSo}.`, data: so };
     }
 
-    case 'PICKUP_FINISH_LOADING': {
-      requireRole(user, ['SUPER_ADMIN', 'PETUGAS_PICKUP']);
-      const so = state.salesOrders.find((s) => s.id === payload.soId);
-      if (!so) badRequest('Tugas SO tidak ditemukan.');
-      if (so.status !== 'ARRIVED_AT_LOCATION') badRequest('Harus klik Sampai Lokasi sebelum muat barang.');
-
-      const checks = payload.checks || {};
-      if (!checks.noSo || !checks.sku || !checks.namaItem || !checks.qty) {
-        badRequest('Wajib mencentang semua verifikasi muat: No SO, No SKU, Nama Item, dan Qty.');
-      }
-
-      so.status = 'IN_TRANSIT_TO_WAREHOUSE';
-      so.pickup.loadingChecks = {
-        noSo: true,
-        sku: true,
-        namaItem: true,
-        qty: true,
-      };
-      so.pickup.loadingCompletedAt = nowIso();
-      addLog(state, user, 'PICKUP_LOADING', `Selesai muat SO ${so.noSo}, armada berangkat menuju gudang.`);
-      return { message: `Selesai muat! Status ${so.noSo}: Berangkat Menuju Gudang.`, data: so };
-    }
-
     case 'PICKUP_HANDOVER': {
       requireRole(user, ['SUPER_ADMIN', 'PETUGAS_PICKUP']);
       const so = state.salesOrders.find((s) => s.id === payload.soId);
       if (!so) badRequest('Tugas SO tidak ditemukan.');
-      if (so.status !== 'IN_TRANSIT_TO_WAREHOUSE') badRequest('Armada harus berstatus Berangkat Menuju Gudang.');
+      if (!['ARRIVED_AT_LOCATION', 'IN_TRANSIT_TO_WAREHOUSE'].includes(so.status)) {
+        badRequest('Harus merekam Geotag lokasi terlebih dahulu sebelum validasi Checker.');
+      }
 
       const checks = payload.handoverChecks || {};
       if (!checks.noSo || !checks.sku || !checks.namaItem || !checks.qty) {
-        badRequest('Wajib mencocokkan No SO, No SKU, Nama Item, dan Qty saat serah terima dengan Checker.');
+        badRequest('Wajib mencocokkan No SO, No SKU, Nama Item, dan Qty saat validasi Checker di warehouse.');
       }
 
       const result = payload.handoverResult;
       if (!['SESUAI', 'TIDAK_SESUAI'].includes(result)) {
-        badRequest('Pilih hasil serah terima: Sesuai atau Tidak Sesuai.');
+        badRequest('Pilih hasil validasi Checker: Sesuai atau Tidak Sesuai.');
       }
       const notes = String(payload.handoverNotes || '').trim();
       if (result === 'TIDAK_SESUAI' && !notes) {
-        badRequest('Kolom Keterangan wajib diisi jika hasil serah terima Tidak Sesuai.');
+        badRequest('Kolom Keterangan wajib diisi jika hasil validasi Tidak Sesuai.');
+      }
+
+      const photoUrl = String(payload.photoUrl || '').trim();
+      if (!photoUrl) {
+        badRequest('Bukti foto validasi Checker di warehouse wajib diunggah.');
       }
 
       so.status = 'PICKUP_COMPLETED';
       so.pickup.handoverChecks = { noSo: true, sku: true, namaItem: true, qty: true };
       so.pickup.handoverResult = result;
       so.pickup.handoverNotes = notes;
+      so.pickup.handoverPhotoUrl = photoUrl;
       so.pickup.handoverAt = nowIso();
-      addLog(state, user, 'PICKUP_HANDOVER', `Serah terima gudang SO ${so.noSo} selesai (${result}).`);
-      return { message: `Proses Pickup ${so.noSo} selesai! Barang siap diinput ke sistem.`, data: so };
+      addLog(state, user, 'PICKUP_HANDOVER', `Validasi Checker warehouse SO ${so.noSo} selesai (${result}) + bukti foto.`);
+      return { message: `Validasi Checker ${so.noSo} selesai! Barang siap diinput ke sistem.`, data: so };
     }
 
     case 'INBOUND_RECEIVE': {
@@ -342,7 +338,8 @@ function executeAction(state, user, action, payload = {}) {
       const rackAdditions = {};
       const normalizedLines = linesInput.map((l, idx) => {
         const sku = String(l.sku || '').trim().toUpperCase();
-        const namaItem = String(l.namaItem || '').trim();
+        const rawNama = String(l.namaItem || '').trim().replace(/\s+/g, ' ');
+        const namaItem = canonicalSkuMap[sku] || rawNama;
         const qty = Number(l.qty);
         const rackCode = String(l.rackCode || '').trim().toUpperCase();
         if (!sku || !namaItem || !Number.isFinite(qty) || qty <= 0 || !rackCode) {
@@ -398,6 +395,7 @@ function executeAction(state, user, action, payload = {}) {
 
       state.inboundReceipts.unshift(receipt);
       state.putawayTasks.unshift(putawayTask);
+      normalizedLines.forEach((l) => registerSkuIfMissing(state, l.sku, l.namaItem));
       if (so) {
         so.status = 'INBOUND_RECEIVED';
       }
@@ -681,6 +679,14 @@ function executeAction(state, user, action, payload = {}) {
       const newName = String(payload.namaItem || '').trim().replace(/\s+/g, ' ');
       if (!sku || !newName) badRequest('SKU dan Nama Item baru wajib diisi.');
 
+      state.itemMaster = state.itemMaster || [];
+      const masterItem = state.itemMaster.find((x) => x.sku === sku);
+      if (masterItem) {
+        masterItem.namaItem = newName;
+      } else {
+        state.itemMaster.push({ sku, namaItem: newName });
+      }
+
       let updated = 0;
       for (const b of state.stockBatches) {
         if (b.sku === sku) { b.namaItem = newName; updated++; }
@@ -700,6 +706,33 @@ function executeAction(state, user, action, payload = {}) {
       }
       addLog(state, user, 'RENAME_SKU_ITEM', `Standarisasi nama item ${sku} -> "${newName}" (${updated} batch)`);
       return { message: `Nama item untuk SKU ${sku} berhasil diseragamkan menjadi "${newName}".` };
+    }
+
+    case 'ITEM_CREATE': {
+      requireRole(user, ['SUPER_ADMIN', 'PETUGAS_ADMIN']);
+      const sku = String(payload.sku || '').trim().toUpperCase();
+      const namaItem = String(payload.namaItem || '').trim().replace(/\s+/g, ' ');
+      if (!sku || !namaItem) badRequest('Kode SKU dan Nama Barang wajib diisi.');
+      state.itemMaster = state.itemMaster || [];
+      if (state.itemMaster.some((x) => x.sku === sku)) {
+        badRequest(`SKU ${sku} sudah terdaftar di Master Item.`);
+      }
+      const item = { sku, namaItem };
+      state.itemMaster.push(item);
+      addLog(state, user, 'ITEM_CREATE', `Menambah SKU baru ${sku} — ${namaItem}`);
+      return { message: `SKU ${sku} berhasil ditambahkan ke Master Item.`, data: item };
+    }
+
+    case 'RESET_TEST_DATA': {
+      requireRole(user, ['SUPER_ADMIN']);
+      state.salesOrders = [];
+      state.inboundReceipts = [];
+      state.putawayTasks = [];
+      state.stockBatches = [];
+      state.outboundOrders = [];
+      state.auditLogs = [];
+      addLog(state, user, 'RESET_TEST_DATA', 'Menghapus seluruh data transaksi/test sebelumnya');
+      return { message: 'Seluruh data transaksi/test berhasil dibersihkan. Master Rak & Master SKU tetap tersimpan.' };
     }
 
     case 'USER_CREATE': {
@@ -747,6 +780,7 @@ function sanitizeStateForClient(state, user) {
 
   return {
     racks: state.racks,
+    itemMaster: state.itemMaster || [],
     salesOrders: state.salesOrders,
     inboundReceipts: state.inboundReceipts,
     putawayTasks: state.putawayTasks,
