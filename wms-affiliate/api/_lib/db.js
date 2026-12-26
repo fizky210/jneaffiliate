@@ -47,7 +47,7 @@ function createInitialData() {
       id: 'usr-1',
       username: 'superadmin',
       passwordHash: hashPassword('SuperAdmin@2026'),
-      fullName: 'Raka Pratama (Super Admin)',
+      fullName: 'Fachreza (Super Admin)',
       role: 'SUPER_ADMIN',
       active: true,
       createdAt: dayOffsetIso(14),
