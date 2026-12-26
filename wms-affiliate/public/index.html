@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Affiliate WMS — Sistem Manajemen Gudang Terpadu</title>
+  <link rel="icon" type="image/png" href="/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- LOGIN SCREEN -->
+  <div id="login-screen" class="login-shell">
+    <div class="login-layout">
+      <div class="login-brand-panel">
+        <div class="brand-badge">AFFILIATE LOGISTICS CORE</div>
+        <h1>Warehouse Management System</h1>
+        <p class="brand-desc">
+          Kontrol terpadu dari penjemputan armada (geotagging), penerimaan &amp; putaway berbasis scan rak, hingga alokasi FIFO dan verifikasi dokumentasi outbound.
+        </p>
+        <div class="flow-summary">
+          <div class="flow-pill"><span>01</span> Input SO &amp; Surat Tugas</div>
+          <div class="flow-pill"><span>02</span> Pickup Geotag &amp; Serah Terima</div>
+          <div class="flow-pill"><span>03</span> Receive &amp; Scan Rak Putaway</div>
+          <div class="flow-pill"><span>04</span> FIFO Order, Picking &amp; Outbound</div>
+        </div>
+        <div class="palette-bar" aria-hidden="true">
+          <span style="background:#2E2585"></span>
+          <span style="background:#4E47E5"></span>
+          <span style="background:#5E86F5"></span>
+          <span style="background:#38B6F6"></span>
+          <span style="background:#7D4AF6"></span>
+        </div>
+      </div>
+
+      <div class="login-form-panel">
+        <div class="login-card">
+          <div class="login-header">
+            <div class="logo-mark">
+              <img src="/logo.png" alt="WMS Logo" />
+            </div>
+            <div>
+              <h2>Masuk ke Sistem</h2>
+              <p>Gunakan akun sesuai divisi operasional Anda</p>
+            </div>
+          </div>
+
+          <form id="login-form" class="form-stack">
+            <div class="field">
+              <label for="login-username">Username</label>
+              <input id="login-username" type="text" placeholder="contoh: superadmin / admin / pickup" autocomplete="username" required />
+            </div>
+            <div class="field">
+              <label for="login-password">Password</label>
+              <div class="password-wrap">
+                <input id="login-password" type="password" placeholder="Masukkan password" autocomplete="current-password" required />
+                <button type="button" id="toggle-pwd-btn" class="icon-btn" title="Tampilkan Password">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+              </div>
+            </div>
+            <div id="login-error" class="alert alert-danger hidden"></div>
+            <button type="submit" id="login-submit" class="btn btn-primary btn-block">Masuk</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN APP SHELL -->
+  <div id="app-shell" class="app-shell hidden">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-top">
+        <div class="sidebar-brand">
+          <div class="brand-icon">
+            <img src="/logo.png" alt="WMS Logo" />
+          </div>
+          <div>
+            <div class="brand-title">AFFILIATE WMS</div>
+            <div class="brand-sub">Warehouse Operations</div>
+          </div>
+        </div>
+        <button id="sidebar-close" class="mobile-only icon-btn light" aria-label="Tutup Menu">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+
+      <nav id="sidebar-nav" class="sidebar-nav"></nav>
+
+      <div class="sidebar-footer">
+        <div class="user-card">
+          <div class="user-avatar" id="sidebar-avatar">SA</div>
+          <div class="user-meta">
+            <div class="user-name" id="sidebar-fullname">-</div>
+            <div class="user-role" id="sidebar-role">-</div>
+          </div>
+        </div>
+        <button id="logout-btn" class="btn-logout">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          <span>Keluar</span>
+        </button>
+      </div>
+    </aside>
+
+    <div id="sidebar-backdrop" class="sidebar-backdrop hidden"></div>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="mobile-menu-btn" class="mobile-only icon-btn" aria-label="Buka Menu">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <div>
+            <h1 id="page-title" class="page-title">Dashboard</h1>
+            <p id="page-subtitle" class="page-subtitle"></p>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <span id="storage-pill" class="storage-pill" title="Status Penyimpanan Data">Syncing...</span>
+          <button id="refresh-btn" class="btn btn-outline btn-sm" title="Muat Ulang Data">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+            <span>Refresh</span>
+          </button>
+        </div>
+      </header>
+
+      <main id="view-root" class="view-root"></main>
+    </div>
+  </div>
+
+  <!-- MODAL ROOT -->
+  <div id="modal-root" class="modal-backdrop hidden"></div>
+
+  <!-- PRINTABLE DOCUMENT ROOT -->
+  <div id="print-root" class="print-only"></div>
+
+  <!-- TOASTS -->
+  <div id="toast-root" class="toast-stack"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

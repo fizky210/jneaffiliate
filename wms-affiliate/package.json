@@ -1,0 +1,12 @@
+{
+  "name": "wms-affiliate",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Warehouse Management System (Affiliate) - Inbound, Pickup Geotagging, Putaway, FIFO Picking, Outbound with Supabase & Vercel",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "dev": "powershell -ExecutionPolicy Bypass -File ./server.ps1"
+  }
+}
