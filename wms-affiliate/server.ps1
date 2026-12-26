@@ -79,7 +79,7 @@ function Get-DayDate([int]$DaysAgo) {
 
 function New-InitialState {
   $users = @(
-    @{ id='usr-1'; username='superadmin'; passwordHash=(Get-PasswordHash 'SuperAdmin@2026'); fullName='Raka Pratama (Super Admin)'; role='SUPER_ADMIN'; active=$true; createdAt=(Get-DayIso 14) },
+    @{ id='usr-1'; username='superadmin'; passwordHash=(Get-PasswordHash 'SuperAdmin@2026'); fullName='Fachreza (Super Admin)'; role='SUPER_ADMIN'; active=$true; createdAt=(Get-DayIso 14) },
     @{ id='usr-2'; username='pickup'; passwordHash=(Get-PasswordHash 'Pickup@2026'); fullName='Budi Santoso (Armada Pickup)'; role='PETUGAS_PICKUP'; active=$true; createdAt=(Get-DayIso 14) },
     @{ id='usr-3'; username='admin'; passwordHash=(Get-PasswordHash 'Admin@2026'); fullName='Siti Rahma (Admin Gudang)'; role='PETUGAS_ADMIN'; active=$true; createdAt=(Get-DayIso 14) },
     @{ id='usr-4'; username='outbound'; passwordHash=(Get-PasswordHash 'Outbound@2026'); fullName='Dimas Wijaya (Checker Outbound)'; role='PETUGAS_OUTBOUND'; active=$true; createdAt=(Get-DayIso 14) },
