@@ -1,5 +1,5 @@
-const { getBearerUser } = require('../_lib/auth');
-const { getSupabaseConfig, supabaseUploadObject } = require('../_lib/supabase');
+const { getBearerUser } = require('./_lib/auth');
+const { getSupabaseConfig, supabaseUploadObject } = require('./_lib/supabase');
 
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') {
