@@ -673,6 +673,109 @@ function executeAction(state, user, action, payload = {}) {
       return { message: `Rak ${code} berhasil ditambahkan.`, data: rack };
     }
 
+    case 'RACK_DELETE': {
+      requireRole(user, ['SUPER_ADMIN']);
+      const code = String(payload.code || '').trim().toUpperCase();
+      const idx = state.racks.findIndex((r) => r.code === code);
+      if (idx === -1) badRequest(`Rak ${code} tidak ditemukan.`);
+
+      const remainingInRack = (state.stockBatches || [])
+        .filter((b) => b.rackCode === code && b.qtyRemaining > 0)
+        .reduce((sum, b) => sum + Number(b.qtyRemaining), 0);
+      if (remainingInRack > 0) {
+        badRequest(`DITOLAK: Rak ${code} masih menyimpan ${remainingInRack} unit barang. Pindahkan (Transfer Rak) terlebih dahulu.`);
+      }
+
+      const pendingPutaway = (state.putawayTasks || []).some(
+        (p) => p.status !== 'COMPLETED' && (p.lines || []).some((l) => l.targetRack === code)
+      );
+      if (pendingPutaway) {
+        badRequest(`DITOLAK: Rak ${code} masih memiliki tugas Putaway yang belum selesai.`);
+      }
+
+      const pendingPicking = (state.outboundOrders || []).some(
+        (o) => o.status === 'PENDING_PICKING' && (o.pickingLines || []).some((l) => l.rackCode === code)
+      );
+      if (pendingPicking) {
+        badRequest(`DITOLAK: Rak ${code} sedang digunakan dalam tugas Picking aktif.`);
+      }
+
+      state.racks.splice(idx, 1);
+      addLog(state, user, 'RACK_DELETE', `Menghapus rak penyimpanan ${code}`);
+      return { message: `Rak ${code} berhasil dihapus.` };
+    }
+
+    case 'RACK_TRANSFER': {
+      requireRole(user, ['SUPER_ADMIN']);
+      const fromRack = String(payload.fromRack || '').trim().toUpperCase();
+      const toRack = String(payload.toRack || '').trim().toUpperCase();
+      const sku = String(payload.sku || '').trim().toUpperCase();
+      const qty = Number(payload.qty);
+      const notes = String(payload.notes || '').trim();
+
+      if (!fromRack || !toRack || !sku || !Number.isFinite(qty) || qty <= 0) {
+        badRequest('Rak asal, rak tujuan, SKU, dan jumlah (> 0) wajib diisi.');
+      }
+      if (fromRack === toRack) {
+        badRequest('Rak asal dan rak tujuan tidak boleh sama.');
+      }
+
+      const srcRackObj = state.racks.find((r) => r.code === fromRack && r.active);
+      const dstRackObj = state.racks.find((r) => r.code === toRack && r.active);
+      if (!srcRackObj) badRequest(`Rak asal ${fromRack} tidak ditemukan atau tidak aktif.`);
+      if (!dstRackObj) badRequest(`Rak tujuan ${toRack} tidak ditemukan atau tidak aktif.`);
+
+      const usage = getRackUsageMap(state);
+      const dstUsed = usage[toRack].used + usage[toRack].pendingPutaway;
+      if (dstUsed + qty > dstRackObj.capacity) {
+        badRequest(`Kapasitas rak tujuan ${toRack} tidak mencukupi (Sisa: ${dstRackObj.capacity - dstUsed}).`);
+      }
+
+      const eligibleBatches = (state.stockBatches || [])
+        .filter((b) => b.rackCode === fromRack && b.sku === sku && (b.qtyRemaining - (b.qtyReserved || 0)) > 0)
+        .sort((a, b) => new Date(a.inboundAt) - new Date(b.inboundAt) || a.id.localeCompare(b.id));
+
+      const totalAvailable = eligibleBatches.reduce((sum, b) => sum + (b.qtyRemaining - (b.qtyReserved || 0)), 0);
+      if (totalAvailable < qty) {
+        badRequest(`Stock SKU ${sku} tersedia di ${fromRack} hanya ${totalAvailable} unit (tidak cukup untuk transfer ${qty} unit).`);
+      }
+
+      let remainingToMove = qty;
+      const movedAt = nowIso();
+      let itemName = sku;
+      for (const batch of eligibleBatches) {
+        if (remainingToMove <= 0) break;
+        const avail = batch.qtyRemaining - (batch.qtyReserved || 0);
+        const take = Math.min(avail, remainingToMove);
+        batch.qtyRemaining -= take;
+        remainingToMove -= take;
+        itemName = batch.namaItem || itemName;
+
+        state.stockBatches.push({
+          id: uid('bat'),
+          noSo: batch.noSo,
+          putawayNo: batch.putawayNo,
+          sku: batch.sku,
+          namaItem: batch.namaItem,
+          rackCode: toRack,
+          qtyInitial: take,
+          qtyRemaining: take,
+          qtyReserved: 0,
+          inboundAt: batch.inboundAt,
+          transferredFrom: fromRack,
+          transferredAt: movedAt,
+        });
+      }
+
+      addLog(
+        state,
+        user,
+        'RACK_TRANSFER',
+        `Transfer ${qty} unit ${sku} (${itemName}) dari ${fromRack} ke ${toRack}${notes ? ` (${notes})` : ''}`
+      );
+      return { message: `Berhasil transfer ${qty} unit ${itemName} (${sku}) dari ${fromRack} ke ${toRack}.` };
+    }
+
     case 'RENAME_SKU_ITEM': {
       requireRole(user, ['SUPER_ADMIN']);
       const sku = String(payload.sku || '').trim().toUpperCase();

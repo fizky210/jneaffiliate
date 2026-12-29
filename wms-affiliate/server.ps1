@@ -79,7 +79,7 @@ function Get-DayDate([int]$DaysAgo) {
 
 function New-InitialState {
   $users = @(
-    @{ id='usr-1'; username='superadmin'; passwordHash=(Get-PasswordHash 'SuperAdmin@2026'); fullName='Fachreza (Super Admin)'; role='SUPER_ADMIN'; active=$true; createdAt=(Get-DayIso 14) },
+    @{ id='usr-1'; username='superadmin'; passwordHash=(Get-PasswordHash 'SuperAdmin@2026'); fullName='Raka Pratama (Super Admin)'; role='SUPER_ADMIN'; active=$true; createdAt=(Get-DayIso 14) },
     @{ id='usr-2'; username='pickup'; passwordHash=(Get-PasswordHash 'Pickup@2026'); fullName='Budi Santoso (Armada Pickup)'; role='PETUGAS_PICKUP'; active=$true; createdAt=(Get-DayIso 14) },
     @{ id='usr-3'; username='admin'; passwordHash=(Get-PasswordHash 'Admin@2026'); fullName='Siti Rahma (Admin Gudang)'; role='PETUGAS_ADMIN'; active=$true; createdAt=(Get-DayIso 14) },
     @{ id='usr-4'; username='outbound'; passwordHash=(Get-PasswordHash 'Outbound@2026'); fullName='Dimas Wijaya (Checker Outbound)'; role='PETUGAS_OUTBOUND'; active=$true; createdAt=(Get-DayIso 14) },
@@ -589,6 +589,95 @@ function Invoke-WmsAction($State, $User, [string]$Action, $Payload) {
       $State.racks = @($State.racks) + @($rack)
       Add-AuditLog $State $User 'RACK_CREATE' "Menambah rak $code (Kapasitas $cap)"
       return @{ message="Rak $code berhasil ditambahkan."; data=$rack }
+    }
+
+    'RACK_DELETE' {
+      if ($User.role -ne 'SUPER_ADMIN') { Throw-Http 403 'Hanya Super Admin.' }
+      $code = ([string]$Payload.code).Trim().ToUpper()
+      $found = $State.racks | Where-Object { $_.code -eq $code } | Select-Object -First 1
+      if (!$found) { Throw-Http 400 "Rak $code tidak ditemukan." }
+
+      $remStock = 0
+      foreach ($b in $State.stockBatches) {
+        if ($b.rackCode -eq $code -and [double]$b.qtyRemaining -gt 0) { $remStock += [double]$b.qtyRemaining }
+      }
+      if ($remStock -gt 0) {
+        Throw-Http 400 "DITOLAK: Rak $code masih menyimpan $remStock unit barang. Lakukan Transfer Rak terlebih dahulu."
+      }
+      foreach ($p in $State.putawayTasks) {
+        if ($p.status -ne 'COMPLETED') {
+          foreach ($l in $p.lines) { if ($l.targetRack -eq $code) { Throw-Http 400 "DITOLAK: Rak $code masih ada di tugas Putaway aktif." } }
+        }
+      }
+      foreach ($o in $State.outboundOrders) {
+        if ($o.status -eq 'PENDING_PICKING') {
+          foreach ($l in $o.pickingLines) { if ($l.rackCode -eq $code) { Throw-Http 400 "DITOLAK: Rak $code sedang dipakai di tugas Picking aktif." } }
+        }
+      }
+      $State.racks = @($State.racks | Where-Object { $_.code -ne $code })
+      Add-AuditLog $State $User 'RACK_DELETE' "Menghapus rak $code"
+      return @{ message="Rak $code berhasil dihapus."; data=$null }
+    }
+
+    'RACK_TRANSFER' {
+      if ($User.role -ne 'SUPER_ADMIN') { Throw-Http 403 'Hanya Super Admin.' }
+      $fromRack = ([string]$Payload.fromRack).Trim().ToUpper()
+      $toRack = ([string]$Payload.toRack).Trim().ToUpper()
+      $sku = ([string]$Payload.sku).Trim().ToUpper()
+      $qty = [double]$Payload.qty
+      $notes = ([string]$Payload.notes).Trim()
+
+      if (!$fromRack -or !$toRack -or !$sku -or $qty -le 0) {
+        Throw-Http 400 'Rak asal, rak tujuan, SKU, dan jumlah (> 0) wajib diisi.'
+      }
+      if ($fromRack -eq $toRack) { Throw-Http 400 'Rak asal dan rak tujuan tidak boleh sama.' }
+
+      $srcObj = $State.racks | Where-Object { $_.code -eq $fromRack -and $_.active } | Select-Object -First 1
+      $dstObj = $State.racks | Where-Object { $_.code -eq $toRack -and $_.active } | Select-Object -First 1
+      if (!$srcObj) { Throw-Http 400 "Rak asal $fromRack tidak ditemukan." }
+      if (!$dstObj) { Throw-Http 400 "Rak tujuan $toRack tidak ditemukan." }
+
+      $dstUsed = 0
+      foreach ($b in $State.stockBatches) { if ($b.rackCode -eq $toRack -and [double]$b.qtyRemaining -gt 0) { $dstUsed += [double]$b.qtyRemaining } }
+      foreach ($p in $State.putawayTasks) {
+        if ($p.status -ne 'COMPLETED') {
+          foreach ($l in $p.lines) { if ($l.targetRack -eq $toRack) { $dstUsed += [double]$l.qty } }
+        }
+      }
+      if (($dstUsed + $qty) -gt [double]$dstObj.capacity) {
+        $sisaCap = [double]$dstObj.capacity - $dstUsed
+        Throw-Http 400 "Kapasitas rak tujuan $toRack tidak mencukupi (Sisa: $sisaCap)."
+      }
+
+      $eligible = @($State.stockBatches | Where-Object {
+        $_.rackCode -eq $fromRack -and $_.sku -eq $sku -and ([double]$_.qtyRemaining - [double]$_.qtyReserved) -gt 0
+      } | Sort-Object inboundAt, id)
+
+      $availTotal = 0
+      foreach ($b in $eligible) { $availTotal += ([double]$b.qtyRemaining - [double]$b.qtyReserved) }
+      if ($availTotal -lt $qty) {
+        Throw-Http 400 "Stock SKU $sku tersedia di $fromRack hanya $availTotal unit."
+      }
+
+      $rem = $qty
+      $itemName = $sku
+      $newBatches = @()
+      foreach ($b in $eligible) {
+        if ($rem -le 0) { break }
+        $avail = [double]$b.qtyRemaining - [double]$b.qtyReserved
+        $take = [math]::Min($avail, $rem)
+        $b.qtyRemaining = [double]$b.qtyRemaining - $take
+        $rem -= $take
+        if ($b.namaItem) { $itemName = $b.namaItem }
+        $newBatches += [PSCustomObject]@{
+          id=(Get-Uid 'bat'); noSo=$b.noSo; putawayNo=$b.putawayNo; sku=$b.sku; namaItem=$b.namaItem
+          rackCode=$toRack; qtyInitial=$take; qtyRemaining=$take; qtyReserved=0; inboundAt=$b.inboundAt
+          transferredFrom=$fromRack; transferredAt=$now
+        }
+      }
+      $State.stockBatches = @($State.stockBatches) + @($newBatches)
+      Add-AuditLog $State $User 'RACK_TRANSFER' "Transfer $qty unit $sku ($itemName) dari $fromRack ke $toRack"
+      return @{ message="Berhasil transfer $qty unit $itemName ($sku) dari $fromRack ke $toRack."; data=$null }
     }
 
     'RENAME_SKU_ITEM' {

@@ -603,6 +603,8 @@ td {
 }
 tr:last-child td { border-bottom: 0; }
 tbody tr:hover { background: #FAFBFE; }
+tr.rack-row { cursor: pointer; transition: background 0.12s; }
+tr.rack-row:hover { background: #EEF2FF; }
 
 .badge {
   display: inline-flex;

@@ -2242,26 +2242,173 @@
   }
 
   // === 9. INVENTORY & MASTER RAK ===
+  function openRackDetailModal(rackCode) {
+    const rack = getRackSummaries().find((r) => r.code === rackCode);
+    const batches = (appState.wms?.stockBatches || [])
+      .filter((b) => b.rackCode === rackCode && b.qtyRemaining > 0)
+      .sort((a, b) => new Date(a.inboundAt) - new Date(b.inboundAt));
+
+    const grouped = {};
+    for (const b of batches) {
+      if (!grouped[b.sku]) {
+        grouped[b.sku] = { sku: b.sku, namaItem: b.namaItem, qtyRemaining: 0, qtyReserved: 0 };
+      }
+      grouped[b.sku].qtyRemaining += Number(b.qtyRemaining);
+      grouped[b.sku].qtyReserved += Number(b.qtyReserved || 0);
+    }
+    const itemsList = Object.values(grouped);
+
+    const summaryHtml = itemsList.length
+      ? `<div class="table-wrap" style="margin-bottom:16px">
+          <table>
+            <thead><tr><th>No SKU</th><th>Nama Barang</th><th style="text-align:right">Total Qty</th><th style="text-align:right">Reserved</th><th style="text-align:right">Tersedia</th></tr></thead>
+            <tbody>
+              ${itemsList
+                .map(
+                  (it) => `
+                <tr>
+                  <td class="mono"><strong>${esc(it.sku)}</strong></td>
+                  <td>${esc(it.namaItem)}</td>
+                  <td style="text-align:right" class="mono"><strong>${it.qtyRemaining}</strong></td>
+                  <td style="text-align:right" class="mono">${it.qtyReserved}</td>
+                  <td style="text-align:right" class="mono"><strong>${Math.max(0, it.qtyRemaining - it.qtyReserved)}</strong></td>
+                </tr>`
+                )
+                .join('')}
+            </tbody>
+          </table>
+        </div>`
+      : '<div class="alert alert-info" style="margin-bottom:16px">Rak ini saat ini kosong (0 unit barang).</div>';
+
+    const batchHtml = batches.length
+      ? `<div style="font-weight:700;font-size:13px;margin-bottom:8px">Rincian Batch di ${esc(rackCode)} (Urutan FIFO)</div>
+         <div class="table-wrap">
+           <table>
+             <thead><tr><th>Tgl Masuk</th><th>No SO / Putaway</th><th>SKU</th><th style="text-align:right">Sisa Qty</th></tr></thead>
+             <tbody>
+               ${batches
+                 .map(
+                   (b) => `
+                 <tr>
+                   <td>${fmtDateTime(b.inboundAt)}</td>
+                   <td class="mono">${esc(b.noSo)} / ${esc(b.putawayNo)}</td>
+                   <td class="mono">${esc(b.sku)}</td>
+                   <td style="text-align:right" class="mono"><strong>${b.qtyRemaining}</strong></td>
+                 </tr>`
+                 )
+                 .join('')}
+             </tbody>
+           </table>
+         </div>`
+      : '';
+
+    openModal(
+      `Isi Rak ${rackCode} (${rack ? rack.zone : ''})`,
+      `<div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:14px">
+         <span class="badge badge-indigo">Terisi: ${rack ? rack.used : 0} unit</span>
+         <span class="badge badge-cyan">Pending Putaway: ${rack ? rack.pending : 0} unit</span>
+         <span class="badge badge-success">Sisa Kapasitas: ${rack ? rack.available : 0} / ${rack ? rack.capacity : 0}</span>
+       </div>
+       ${summaryHtml}
+       ${batchHtml}`
+    );
+  }
+
   function renderInventory(root) {
+    const isSuper = appState.user.role === 'SUPER_ADMIN';
     const racks = getRackSummaries();
     const batches = (appState.wms.stockBatches || []).filter((b) => b.qtyRemaining > 0).sort((a, b) => new Date(a.inboundAt) - new Date(b.inboundAt));
     const skuCatalog = getKnownSkuCatalog();
     const catalogEntries = Object.entries(skuCatalog).sort((a, b) => a[0].localeCompare(b[0]));
 
+    // Map items per rack for Transfer Rak dropdowns
+    const rackItemsMap = {};
+    for (const r of racks) rackItemsMap[r.code] = {};
+    for (const b of batches) {
+      const avail = Number(b.qtyRemaining) - Number(b.qtyReserved || 0);
+      if (avail <= 0) continue;
+      rackItemsMap[b.rackCode] = rackItemsMap[b.rackCode] || {};
+      if (!rackItemsMap[b.rackCode][b.sku]) {
+        rackItemsMap[b.rackCode][b.sku] = { sku: b.sku, namaItem: b.namaItem, available: 0 };
+      }
+      rackItemsMap[b.rackCode][b.sku].available += avail;
+    }
+    const racksWithStock = racks.filter((r) => Object.keys(rackItemsMap[r.code] || {}).length > 0);
+
     root.innerHTML = `
       <div class="grid-2">
         <div class="card">
-          <div class="card-header"><div><h3 class="card-title">Kapasitas Rak Gudang</h3><p class="card-sub">Utilisasi rak &amp; alokasi pending putaway</p></div></div>
+          <div class="card-header"><div><h3 class="card-title">Kapasitas &amp; Isi Rak Gudang</h3><p class="card-sub">Klik baris rak untuk melihat jenis barang &amp; qty di dalamnya</p></div></div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Kode Rak</th><th>Zona</th><th style="text-align:right">Terisi</th><th style="text-align:right">Tersedia</th></tr></thead>
+              <thead><tr><th>Kode Rak</th><th>Zona</th><th style="text-align:right">Terisi</th><th style="text-align:right">Tersedia</th>${isSuper ? '<th style="text-align:center">Aksi</th>' : ''}</tr></thead>
               <tbody>
-                ${racks.map((r) => `<tr><td class="mono"><strong>${esc(r.code)}</strong></td><td>${esc(r.zone)}</td><td style="text-align:right" class="mono">${r.used} / ${r.capacity}</td><td style="text-align:right" class="mono"><strong>${r.available}</strong></td></tr>`).join('')}
+                ${racks
+                  .map(
+                    (r) => `
+                  <tr class="rack-row" data-rack="${esc(r.code)}" title="Klik untuk melihat isi rak ${esc(r.code)}">
+                    <td class="mono"><strong>${esc(r.code)}</strong></td>
+                    <td>${esc(r.zone)}</td>
+                    <td style="text-align:right" class="mono">${r.used} / ${r.capacity}</td>
+                    <td style="text-align:right" class="mono"><strong>${r.available}</strong></td>
+                    ${
+                      isSuper
+                        ? `<td style="text-align:center">
+                            <button type="button" class="btn btn-danger btn-sm btn-del-rack" data-code="${esc(r.code)}" title="Hapus Rak ${esc(r.code)}">${iconSvg('trash', 13)}</button>
+                          </td>`
+                        : ''
+                    }
+                  </tr>`
+                  )
+                  .join('')}
               </tbody>
             </table>
           </div>
         </div>
         <div class="form-stack">
+          ${
+            isSuper
+              ? `
+            <div class="card">
+              <div class="card-header"><div><h3 class="card-title">Transfer Rak (Khusus Super Admin)</h3><p class="card-sub">Pindahkan barang antar rak dengan tetap menjaga urutan FIFO</p></div></div>
+              ${
+                racksWithStock.length === 0
+                  ? '<p class="muted" style="margin:0">Belum ada stock di rak untuk ditransfer.</p>'
+                  : `<form id="rack-transfer-form" class="form-stack">
+                      <div class="form-row">
+                        <div class="field">
+                          <label for="tr-from">Dari Rak Asal</label>
+                          <select id="tr-from" required>
+                            ${racksWithStock.map((r) => `<option value="${esc(r.code)}">${esc(r.code)} (Terisi ${r.used})</option>`).join('')}
+                          </select>
+                        </div>
+                        <div class="field">
+                          <label for="tr-to">Ke Rak Tujuan</label>
+                          <select id="tr-to" required>
+                            ${racks.map((r) => `<option value="${esc(r.code)}">${esc(r.code)} (Sisa ${r.available})</option>`).join('')}
+                          </select>
+                        </div>
+                      </div>
+                      <div class="form-row">
+                        <div class="field">
+                          <label for="tr-sku">Pilih Item (SKU) di Rak Asal</label>
+                          <select id="tr-sku" required></select>
+                        </div>
+                        <div class="field">
+                          <label for="tr-qty">Jumlah Transfer</label>
+                          <input id="tr-qty" type="number" min="1" value="1" required />
+                        </div>
+                      </div>
+                      <div class="field">
+                        <label for="tr-notes">Catatan Transfer (Opsional)</label>
+                        <input id="tr-notes" type="text" placeholder="Contoh: Penataan ulang zona pallet" />
+                      </div>
+                      <button type="submit" class="btn btn-purple">Proses Transfer Rak</button>
+                    </form>`
+              }
+            </div>`
+              : ''
+          }
           <div class="card">
             <div class="card-header"><div><h3 class="card-title">Tambah SKU / Item Baru</h3></div></div>
             <form id="item-create-form" class="form-stack">
@@ -2382,6 +2529,73 @@
         toast(err.message, 'error');
       }
     };
+
+    root.querySelectorAll('.rack-row').forEach((row) => {
+      row.onclick = (e) => {
+        if (e.target.closest('.btn-del-rack')) return;
+        openRackDetailModal(row.dataset.rack);
+      };
+    });
+
+    root.querySelectorAll('.btn-del-rack').forEach((btn) => {
+      btn.onclick = async (e) => {
+        e.stopPropagation();
+        const code = btn.dataset.code;
+        if (!confirm(`Hapus rak penyimpanan ${code}? (Rak harus dalam keadaan kosong)`)) return;
+        try {
+          await runAction('RACK_DELETE', { code });
+        } catch (err) {
+          toast(err.message, 'error');
+        }
+      };
+    });
+
+    const trFrom = document.getElementById('tr-from');
+    const trTo = document.getElementById('tr-to');
+    const trSku = document.getElementById('tr-sku');
+    const trQty = document.getElementById('tr-qty');
+    if (trFrom && trSku && trQty && trTo) {
+      const populateTransferSkus = () => {
+        const fromCode = trFrom.value;
+        const items = Object.values(rackItemsMap[fromCode] || {});
+        trSku.innerHTML = items
+          .map((it) => `<option value="${esc(it.sku)}" data-max="${it.available}">${esc(it.sku)} — ${esc(it.namaItem)} (Tersedia: ${it.available})</option>`)
+          .join('');
+        if (items[0]) {
+          trQty.max = items[0].available;
+          trQty.value = Math.min(Number(trQty.value) || 1, items[0].available);
+        }
+        if (trTo.value === fromCode) {
+          const other = racks.find((r) => r.code !== fromCode);
+          if (other) trTo.value = other.code;
+        }
+      };
+      trFrom.onchange = populateTransferSkus;
+      trSku.onchange = () => {
+        const opt = trSku.selectedOptions[0];
+        if (opt) {
+          const maxVal = Number(opt.dataset.max || 1);
+          trQty.max = maxVal;
+          trQty.value = Math.min(Number(trQty.value) || 1, maxVal);
+        }
+      };
+      populateTransferSkus();
+
+      document.getElementById('rack-transfer-form').onsubmit = async (e) => {
+        e.preventDefault();
+        try {
+          await runAction('RACK_TRANSFER', {
+            fromRack: trFrom.value,
+            toRack: trTo.value,
+            sku: trSku.value,
+            qty: Number(trQty.value),
+            notes: document.getElementById('tr-notes').value,
+          });
+        } catch (err) {
+          toast(err.message, 'error');
+        }
+      };
+    }
 
     document.getElementById('rack-form').onsubmit = async (e) => {
       e.preventDefault();
