@@ -156,7 +156,20 @@
       headers['Content-Type'] = 'application/json';
       options.body = JSON.stringify(options.body);
     }
-    const res = await fetch(url, { cache: 'no-store', ...options, headers });
+    const controller = new AbortController();
+    const timeoutMs = options.timeoutMs || 25000;
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    let res;
+    try {
+      res = await fetch(url, { cache: 'no-store', signal: controller.signal, ...options, headers });
+    } catch (err) {
+      if (err && err.name === 'AbortError') {
+        throw new Error('Koneksi timeout saat menghubungi server. Silakan coba lagi.');
+      }
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       if (res.status === 401 && appState.token) {
@@ -1371,12 +1384,20 @@
         if (!file) return;
         const id = inp.dataset.id;
         appState.handoverDraft[id] = appState.handoverDraft[id] || { noSo: false, sku: false, namaItem: false, qty: false, result: 'SESUAI', notes: '', photoUrl: '', uploading: false };
+        let compressedPromise;
+        try {
+          compressedPromise = compressImageToDataUrl(file);
+        } catch (err) {
+          toast(err.message || 'Gagal memproses file foto.', 'error');
+          return;
+        }
         appState.handoverDraft[id].uploading = true;
         render();
         try {
-          const dataBase64 = await compressImageToDataUrl(file);
+          const dataBase64 = await compressedPromise;
           const up = await api('/api/upload', {
             method: 'POST',
+            timeoutMs: 25000,
             body: {
               filename: file.name.replace(/\.[^.]+$/, '.jpg'),
               contentType: 'image/jpeg',
@@ -1387,7 +1408,7 @@
           appState.handoverDraft[id].photoUrl = up.url;
           toast(`Bukti foto berhasil diunggah (${up.storage}).`, 'success');
         } catch (err) {
-          toast(err.message, 'error');
+          toast(err.message || 'Gagal mengunggah foto.', 'error');
         } finally {
           appState.handoverDraft[id].uploading = false;
           render();
@@ -2225,25 +2246,38 @@
 
   function compressImageToDataUrl(file) {
     return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('Proses membaca foto terlalu lama. Coba pilih ulang foto.')), 15000);
       const reader = new FileReader();
-      reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
+      reader.onerror = () => {
+        clearTimeout(timer);
+        reject(new Error('Gagal membaca file gambar.'));
+      };
       reader.onload = () => {
         const img = new Image();
-        img.onerror = () => reject(new Error('File bukan gambar valid.'));
+        img.onerror = () => {
+          clearTimeout(timer);
+          reject(new Error('Format gambar tidak didukung browser (gunakan JPG/PNG).'));
+        };
         img.onload = () => {
-          const maxDim = 1280;
-          let { width, height } = img;
-          if (width > maxDim || height > maxDim) {
-            const ratio = Math.min(maxDim / width, maxDim / height);
-            width = Math.round(width * ratio);
-            height = Math.round(height * ratio);
+          try {
+            const maxDim = 1280;
+            let { width, height } = img;
+            if (width > maxDim || height > maxDim) {
+              const ratio = Math.min(maxDim / width, maxDim / height);
+              width = Math.round(width * ratio);
+              height = Math.round(height * ratio);
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            clearTimeout(timer);
+            resolve(canvas.toDataURL('image/jpeg', 0.8));
+          } catch (e) {
+            clearTimeout(timer);
+            reject(new Error('Gagal mengompres gambar.'));
           }
-          const canvas = document.createElement('canvas');
-          canvas.width = width;
-          canvas.height = height;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, width, height);
-          resolve(canvas.toDataURL('image/jpeg', 0.8));
         };
         img.src = reader.result;
       };
