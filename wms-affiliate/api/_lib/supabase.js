@@ -1,6 +1,9 @@
 function getSupabaseConfig() {
   const rawUrl = (process.env.SUPABASE_URL || '').trim();
-  const url = rawUrl.replace(/\/rest\/v1\/?$/i, '').replace(/\/+$/, '');
+  let url = rawUrl.replace(/\/(rest|storage)\/v1.*$/i, '').replace(/\/+$/, '');
+  try {
+    if (rawUrl) url = new URL(rawUrl).origin;
+  } catch {}
   const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
   const bucket = (process.env.SUPABASE_STORAGE_BUCKET || 'wms-outbound-photos').trim();
   const configured = Boolean(url && serviceRoleKey);
