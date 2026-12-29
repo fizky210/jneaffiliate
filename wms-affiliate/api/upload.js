@@ -35,14 +35,28 @@ module.exports = async function handler(req, res) {
 
     const safeName = String(filename || 'outbound-doc.jpg').replace(/[^a-zA-Z0-9._-]/g, '_');
     const key = `${folder}/${new Date().toISOString().slice(0, 10)}/${Date.now()}-${safeName}`;
-    const uploaded = await supabaseUploadObject(key, buffer, contentType || 'image/jpeg');
+    const mime = contentType || 'image/jpeg';
 
-    return res.status(200).json({
-      ok: true,
-      storage: 'supabase-storage',
-      key: uploaded.key,
-      url: uploaded.url,
-    });
+    try {
+      const uploaded = await supabaseUploadObject(key, buffer, mime);
+      return res.status(200).json({
+        ok: true,
+        storage: 'supabase-storage',
+        key: uploaded.key,
+        url: uploaded.url,
+      });
+    } catch (storageErr) {
+      // Fallback to compact inline data URL (stored in Supabase DB JSONB) so pickup/outbound is never blocked
+      if (buffer.length <= 900 * 1024) {
+        return res.status(200).json({
+          ok: true,
+          storage: 'supabase-db-fallback',
+          warning: storageErr.message,
+          url: `data:${mime};base64,${cleanBase64}`,
+        });
+      }
+      throw storageErr;
+    }
   } catch (err) {
     return res.status(500).json({ error: err.message || 'Gagal mengunggah foto ke Supabase Storage.' });
   }
