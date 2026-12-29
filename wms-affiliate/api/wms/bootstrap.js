@@ -13,6 +13,8 @@ module.exports = async function handler(req, res) {
 
   try {
     const state = await loadState();
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.setHeader('Pragma', 'no-cache');
     return res.status(200).json({
       user: { ...user, menus: ROLE_MENUS[user.role] || [] },
       storageMode: getStorageMode(),

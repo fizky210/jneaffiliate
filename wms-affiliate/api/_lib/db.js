@@ -130,7 +130,8 @@ async function loadState() {
     const cfg = getSupabaseConfig();
     const res = await fetch(`${cfg.url}/rest/v1/wms_state?id=eq.main&select=payload`, {
       method: 'GET',
-      headers: supabaseHeaders(cfg, { Accept: 'application/json' }),
+      cache: 'no-store',
+      headers: supabaseHeaders(cfg, { Accept: 'application/json', 'Cache-Control': 'no-cache' }),
     });
     if (!res.ok) {
       const errText = await res.text().catch(() => '');

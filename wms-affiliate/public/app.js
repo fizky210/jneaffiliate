@@ -156,7 +156,7 @@
       headers['Content-Type'] = 'application/json';
       options.body = JSON.stringify(options.body);
     }
-    const res = await fetch(url, { ...options, headers });
+    const res = await fetch(url, { cache: 'no-store', ...options, headers });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       if (res.status === 401 && appState.token) {
@@ -645,6 +645,9 @@
       'ephemeral-tmp': 'Temporary Mode (Set Supabase Env)',
     };
     pill.textContent = labels[appState.storageMode] || appState.storageMode;
+    pill.style.background = appState.storageMode === 'ephemeral-tmp' ? 'var(--danger-bg)' : '';
+    pill.style.color = appState.storageMode === 'ephemeral-tmp' ? 'var(--danger)' : '';
+    pill.style.borderColor = appState.storageMode === 'ephemeral-tmp' ? 'var(--danger-border)' : '';
   }
 
   function renderActiveView() {
@@ -663,6 +666,13 @@
       case 'tracking-outbound': renderTrackingOutbound(root); break;
       case 'users': renderUsers(root); break;
       default: root.innerHTML = `<div class="card">Menu tidak tersedia.</div>`;
+    }
+    if (appState.storageMode === 'ephemeral-tmp') {
+      const warn = document.createElement('div');
+      warn.className = 'alert alert-danger';
+      warn.style.marginBottom = '16px';
+      warn.innerHTML = '<strong>PERHATIAN — Database Supabase Belum Terhubung di Vercel!</strong> Saat ini aplikasi berjalan di mode sementara (<code>/tmp</code>). Data SO/Pickup akan hilang saat di-refresh dan tidak sinkron antar akun. Segera isi <code>SUPABASE_URL</code> dan <code>SUPABASE_SERVICE_ROLE_KEY</code> di <strong>Vercel &rarr; Settings &rarr; Environment Variables</strong> lalu <strong>Redeploy</strong>.';
+      root.prepend(warn);
     }
   }
 
