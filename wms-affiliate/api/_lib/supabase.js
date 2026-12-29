@@ -1,17 +1,22 @@
 function getSupabaseConfig() {
-  const url = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
-  const bucket = process.env.SUPABASE_STORAGE_BUCKET || 'wms-outbound-photos';
+  const rawUrl = (process.env.SUPABASE_URL || '').trim();
+  const url = rawUrl.replace(/\/rest\/v1\/?$/i, '').replace(/\/+$/, '');
+  const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  const bucket = (process.env.SUPABASE_STORAGE_BUCKET || 'wms-outbound-photos').trim();
   const configured = Boolean(url && serviceRoleKey);
   return { url, serviceRoleKey, bucket, configured };
 }
 
 function supabaseHeaders(cfg, extra = {}) {
-  return {
+  const headers = {
     apikey: cfg.serviceRoleKey,
-    Authorization: `Bearer ${cfg.serviceRoleKey}`,
     ...extra,
   };
+  // Legacy JWT keys (eyJ...) need Authorization: Bearer; new sb_secret_* keys must only use apikey
+  if (!cfg.serviceRoleKey.startsWith('sb_secret_')) {
+    headers.Authorization = `Bearer ${cfg.serviceRoleKey}`;
+  }
+  return headers;
 }
 
 async function supabaseUploadObject(key, buffer, contentType = 'application/octet-stream') {
